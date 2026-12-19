@@ -1,0 +1,12 @@
+# Classify repository strictly as 100% ABAP & COBOL source code
+abap/src/**/*.abap linguist-language=ABAP
+cobol/src/*.cob linguist-language=COBOL
+cobol/test/*.cob linguist-language=COBOL
+cobol/copybooks/*.cpy linguist-language=COBOL
+
+# Mark interactive GitHub Pages studio, docs, and build metadata as documentation
+docs/** linguist-documentation
+*.md linguist-documentation
+Makefile linguist-documentation
+*.json linguist-documentation
+.github/** linguist-documentation

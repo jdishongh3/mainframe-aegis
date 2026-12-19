@@ -1,0 +1,45 @@
+name: CI — Pure COBOL & SAP ABAP Verification
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-abap-and-cobol:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install GnuCOBOL (IBM fixed-format native compiler)
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y gnucobol
+          cobc --version
+
+      - name: Set up Node.js for open-abap & abaplint
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install abaplint & open-abap transpiler/runtime
+        run: npm install --no-save @abaplint/cli @abaplint/transpiler-cli @abaplint/runtime
+
+      - name: Verify IBM Fixed-Format Column-72 Purity & Compile COBOL (-O3 -Wall)
+        run: make cobol-build
+
+      - name: Run Pure-COBOL NIST/RFC Crypto, 12-Attack Chaos & 1,000-Frame Benchmark
+        run: make cobol-test
+
+      - name: Run Strict SAP S/4HANA abaplint (0 issues required)
+        run: make abap-lint
+
+      - name: Transpile & Execute SAP OO ABAP Unit Suite (open-abap)
+        run: make abap-test
+
+      - name: Execute Live Cross-Runtime ABAP -> Wire -> Native COBOL -> Receipt -> ABAP Handshake
+        run: make e2e

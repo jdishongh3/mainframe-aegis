@@ -1,0 +1,59 @@
+{
+  "global": {
+    "files": "/abap/src/**/*.*",
+    "skipGeneratedGatewayClasses": true,
+    "skipGeneratedPersistentClasses": true,
+    "skipGeneratedFunctionGroups": true
+  },
+  "dependencies": [
+    {
+      "url": "https://github.com/open-abap/open-abap-core",
+      "folder": "/deps",
+      "files": "/src/**/*.*"
+    }
+  ],
+  "syntax": {
+    "version": "v758",
+    "errorNamespace": "^(Z|Y)"
+  },
+  "rules": {
+    "check_syntax": true,
+    "abapdoc": false,
+    "7bit_ascii": true,
+    "avoid_use": {
+      "define": true,
+      "statics": true,
+      "defaultKey": false,
+      "break": true,
+      "describeLines": false
+    },
+    "begin_end_names": true,
+    "check_ddic": true,
+    "check_include": true,
+    "check_no_handler_pragma": true,
+    "constructor_visibility_public": true,
+    "definitions_top": false,
+    "empty_statement": true,
+    "functional_writing": true,
+    "global_class": true,
+    "identical_conditions": true,
+    "keyword_case": {
+      "style": "upper",
+      "ignoreExceptions": true,
+      "ignoreLowerClassImplmentationStatement": true,
+      "ignoreGlobalClassDefinition": false,
+      "ignoreGlobalInterface": false,
+      "ignoreFunctionModuleName": false,
+      "ignoreGlobalClassBoundaries": false,
+      "ignoreKeywords": []
+    },
+    "max_one_statement": true,
+    "no_yoda_conditions": true,
+    "obsolete_statement": true,
+    "parser_error": true,
+    "preferred_compare_operator": true,
+    "unreachable_code": true,
+    "unused_variables": false,
+    "when_others_last": true
+  }
+}

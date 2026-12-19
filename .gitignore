@@ -1,0 +1,7 @@
+build/
+node_modules/
+deps/
+*.o
+*.so
+*.dat
+.DS_Store

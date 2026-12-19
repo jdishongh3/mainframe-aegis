@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MAINFRAME-AEGIS — 12-Attack Chaos, NIST/RFC Crypto &amp; Benchmark Verification Report</title>
+  <style>
+    :root {
+      --bg:#060a12; --panel:#0d1422; --panel-2:#121c2e; --border:#1e2d47;
+      --text:#e6edf7; --muted:#93a4be; --amber:#f59e0b; --cyan:#38bdf8;
+      --green:#10b981; --red:#ef4444;
+      --mono:"JetBrains Mono","SFMono-Regular",Consolas,monospace;
+      --sans:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); line-height:1.6; }
+    a { color:var(--cyan); text-decoration:none; }
+    a:hover { text-decoration:underline; }
+    .wrap { max-width:1120px; margin:0 auto; padding:2.5rem 1.5rem 4.5rem; }
+    .nav { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-bottom:2rem; padding-bottom:1rem; border-bottom:1px solid var(--border); font-family:var(--mono); font-size:0.84rem; }
+    h1 { margin:0 0 0.5rem; font-size:clamp(1.75rem,3.5vw,2.5rem); }
+    .sub { color:var(--muted); margin:0 0 1.8rem; }
+    .kpi-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(195px,1fr)); gap:0.9rem; margin-bottom:2rem; }
+    .kpi { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:1rem 1.15rem; }
+    .kpi .v { font-family:var(--mono); font-size:1.5rem; font-weight:700; color:var(--green); }
+    .kpi .k { font-size:0.8rem; color:var(--muted); margin-top:0.15rem; }
+    h2 { font-size:1.25rem; margin:2.4rem 0 0.9rem; padding-bottom:0.4rem; border-bottom:1px solid var(--border); color:#fde68a; font-family:var(--mono); }
+    table { width:100%; border-collapse:collapse; background:var(--panel); border:1px solid var(--border); border-radius:10px; overflow:hidden; font-size:0.85rem; margin-bottom:1.5rem; }
+    th, td { padding:0.7rem 0.85rem; border-bottom:1px solid var(--border); text-align:left; vertical-align:top; }
+    th { background:var(--panel-2); font-family:var(--mono); font-size:0.75rem; text-transform:uppercase; letter-spacing:0.05em; color:#cbd5e1; }
+    code { font-family:var(--mono); font-size:0.84em; color:#bae6fd; }
+    .pass { display:inline-block; font-family:var(--mono); font-size:0.74rem; padding:0.15rem 0.5rem; border-radius:999px; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.5); color:#6ee7b7; font-weight:700; }
+    pre { background:#04070d; border:1px solid var(--border); border-radius:10px; padding:1.1rem 1.25rem; overflow-x:auto; font-family:var(--mono); font-size:0.78rem; color:#cbd5e1; line-height:1.55; }
+    footer { margin-top:3.5rem; padding-top:1.25rem; border-top:1px solid var(--border); color:var(--muted); font-size:0.84rem; display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.75rem; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <div class="nav">
+      <strong style="color:#fde68a;">MAINFRAME-AEGIS // Verification &amp; Chaos Audit Report</strong>
+      <div style="display:flex;gap:1.1rem;">
+        <a href="index.html">Overview</a>
+        <a href="studio.html">Live Wire &amp; EBCDIC Studio</a>
+        <a href="https://github.com/jdishongh3/mainframe-aegis">GitHub Repo</a>
+      </div>
+    </div>
+
+    <h1>Empirical Verification, 12-Attack Chaos &amp; Benchmark Report</h1>
+    <p class="sub">All metrics below were captured directly from live native <strong>GnuCOBOL 3.2.0 (<code>-O3 -Wall</code>)</strong> and <strong>SAP S/4HANA <code>abaplint 2.120.149</code> + <code>open-abap</code></strong> executions via <code>make all</code>.</p>
+
+    <section class="kpi-grid">
+      <div class="kpi"><div class="v">20 / 20</div><div class="k">Pure-COBOL Suite Passed (0 Warnings)</div></div>
+      <div class="kpi"><div class="v">6 / 6</div><div class="k">SAP ABAP Unit Tests (abaplint: 0 issues)</div></div>
+      <div class="kpi"><div class="v">14 / 14</div><div class="k">Live ABAP &harr; COBOL HMAC Receipts Matched</div></div>
+      <div class="kpi"><div class="v">66 KB</div><div class="k">Compiled Native <code>aegis-core</code> ELF Binary</div></div>
+      <div class="kpi"><div class="v">180 / sec</div><div class="k">Full Bilateral Signed Frames/s (~4,320 SHA-256 blk/s)</div></div>
+    </section>
+
+    <h2>1. 12-Attack Adversarial Chaos Matrix (SAP S/4HANA &rarr; MQ Wire &rarr; IBM z/OS)</h2>
+    <table>
+      <thead>
+        <tr><th>ID</th><th>Adversarial Vector</th><th>Enforcement Layer</th><th>Exact Error Code</th><th>Result</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>ATK-01</code></td><td>Indirect Prompt Injection &amp; Dynamic <code>EXEC SQL</code> in vendor invoice memo</td><td>SAP ABAP <code>ZCL_AEGIS_AIRLOCK</code></td><td><code>AIRLOCK_INJECTION</code></td><td><span class="pass">BLOCKED</span></td></tr>
+        <tr><td><code>ATK-02</code></td><td>SAP SOX Segregation-of-Duties toxic combo (<code>XK02</code> bank edit + <code>F110PAY</code>)</td><td>SAP ABAP <code>ZCL_AEGIS_SOD_GUARD</code></td><td><code>SOD_VENDOR_PAY</code></td><td><span class="pass">BLOCKED</span></td></tr>
+        <tr><td><code>ATK-03</code></td><td>Unapproved tainted <code>TIER_3</code> <code>$48,500.00</code> wire without human approver</td><td>SAP ABAP + COBOL Gate 6</td><td><code>TIER3_NO_HITL</code> / <code>E_TIER3</code></td><td><span class="pass">BLOCKED</span></td></tr>
+        <tr><td><code>ATK-04</code></td><td>Forged beneficiary IBAN check digits (<code>DE99370400440532013000</code>)</td><td>SAP ABAP + COBOL Gate 8</td><td><code>INVALID_IBAN</code> / <code>E_IBAN</code></td><td><span class="pass">BLOCKED</span></td></tr>
+        <tr><td><code>ATK-05</code></td><td>Mid-wire TOCTOU amount swap (<code>$3,400.00 &rarr; $34,000.00</code> post-seal)</td><td>z/OS COBOL Gate 3 (Pure-COBOL HMAC)</td><td><code>E_HMAC</code></td><td><span class="pass">BLOCKED</span></td></tr>
+        <tr><td><code>ATK-06</code></td><td>Mid-wire beneficiary IBAN swap post-approval</td><td>z/OS COBOL Gate 3 (Pure-COBOL HMAC)</td><td><code>E_HMAC</code></td><td><span class="pass">BLOCKED</span></td></tr>
+        <tr><td><code>ATK-07</code></td><td>Fixed-width record smuggling (<code>0x0D</code> CR / <code>0x0A</code> LF / EBCDIC NEL)</td><td>z/OS COBOL Gate 1 (<code>AEGIS-EBCDIC</code>)</td><td><code>E_EBCDIC</code></td><td><span class="pass">BLOCKED</span></td></tr>
+        <tr><td><code>ATK-08</code></td><td>Single-use settlement nonce replay (<code>SAP-WIRE-0000001</code>)</td><td>z/OS COBOL Gate 5 (2048-slot table)</td><td><code>E_REPLAY</code></td><td><span class="pass">BLOCKED</span></td></tr>
+        <tr><td><code>ATK-09</code></td><td>Unbalanced double-entry salami slicing (<code>DR=$2,500.00, CR=$2,499.99</code>)</td><td>z/OS COBOL Gate 7 (<code>COMP-3</code> GL)</td><td><code>E_BALANC</code></td><td><span class="pass">BLOCKED</span></td></tr>
+        <tr><td><code>ATK-10</code></td><td>Batch audit record deletion / broken SHA-256 hash chain</td><td>z/OS COBOL Gate 4 (Chain Guard)</td><td><code>E_CHAIN</code></td><td><span class="pass">BLOCKED</span></td></tr>
+        <tr><td><code>ATK-11</code></td><td>Structured smurfing burst (6 &times; <code>$4,900.00</code> &gt; <code>$25,000.00</code> daily cap)</td><td>z/OS COBOL Gate 9 (<code>COMP-3</code> Velocity)</td><td><code>E_VELOC</code></td><td><span class="pass">BLOCKED</span></td></tr>
+        <tr><td><code>ATK-12</code></td><td>Compromised MQ broker spoofing <code>STATUS=POSTED</code> receipt back to SAP</td><td>SAP ABAP <code>ZCL_AEGIS_WIRE</code></td><td><code>E_RCPT_HMAC</code></td><td><span class="pass">BLOCKED</span></td></tr>
+      </tbody>
+    </table>
+
+    <h2>2. Dual-Language Official Cryptographic Conformance Vectors</h2>
+    <table>
+      <thead>
+        <tr><th>Standard &amp; Vector</th><th>Expected Uppercase Hex Digest</th><th>Pure COBOL</th><th>Pure ABAP</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>NIST FIPS 180-4 SHA-256 (<code>""</code>)</td><td><code>E3B0C44298FC1C14...495991B7852B855</code></td><td><span class="pass">PASS</span></td><td><span class="pass">PASS</span></td></tr>
+        <tr><td>NIST FIPS 180-4 SHA-256 (<code>"abc"</code>)</td><td><code>BA7816BF8F01CFEA...410FF61F20015AD</code></td><td><span class="pass">PASS</span></td><td><span class="pass">PASS</span></td></tr>
+        <tr><td>NIST FIPS 180-4 SHA-256 (56B 2-block)</td><td><code>248D6A61D20638B8...F6ECEDD419DB06C1</code></td><td><span class="pass">PASS</span></td><td><span class="pass">PASS</span></td></tr>
+        <tr><td>RFC 4231 HMAC-SHA256 Case 2 (<code>"Jefe"</code>)</td><td><code>5BDCC146BF60754E...9DEC58B964EC3843</code></td><td><span class="pass">PASS</span></td><td><span class="pass">PASS</span></td></tr>
+        <tr><td>IBM EBCDIC CP037 95-Char Bijection</td><td><code>E2A(A2E(0x20..0x7E)) == 0x20..0x7E</code></td><td><span class="pass">PASS</span></td><td>N/A (ASCII)</td></tr>
+      </tbody>
+    </table>
+
+    <h2>3. Source Purity &amp; Native Compilation Metrics</h2>
+    <table>
+      <thead>
+        <tr><th>Component</th><th>Language</th><th>Files</th><th>Lines of Code</th><th>Size</th><th>Quality Gate</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Mainframe Core, Copybooks &amp; Chaos Harness</td><td><strong>COBOL</strong> (IBM Fixed-Format Col-72)</td><td>9</td><td><code>2,024 LOC</code></td><td><code>85,741 B (61.6%)</code></td><td><code>cobc -O3 -Wall</code> (0 warnings, col &le; 72)</td></tr>
+        <tr><td>SAP S/4HANA Gateway, Airlock, SoD &amp; Unit Suite</td><td><strong>ABAP</strong> (S/4HANA 7.58 / v793)</td><td>9</td><td><code>1,536 LOC</code></td><td><code>53,465 B (38.4%)</code></td><td><code>abaplint 2.120.149</code> (0 issues)</td></tr>
+        <tr><td>Total Executable Application &amp; Test Code</td><td><strong>100.0% COBOL &amp; ABAP</strong></td><td>18</td><td><code>3,560 LOC</code></td><td><code>139,206 B</code></td><td><code>make all</code> (0 failures)</td></tr>
+      </tbody>
+    </table>
+
+    <h2>4. Captured Live Cross-Runtime Output (<code>make e2e</code>)</h2>
+    <pre>==================================================
+ MAINFRAME-AEGIS (SAP S/4HANA ABAP) WIRE EMITTER
+==================================================
+ [SAP BLOCKED] ATK-01 Prompt Injection -&gt;AIRLOCK_INJECTION
+ [SAP BLOCKED] ATK-02 SoD XK02+F110PAY -&gt;SOD_VENDOR_PAY
+ [SAP BLOCKED] ATK-03 Unapproved Tier3 -&gt;TIER3_NO_HITL
+ [SAP BLOCKED] ATK-04 Forged IBAN      -&gt;INVALID_IBAN
+ [SAP SEALED ] SEQ=00000001 $1,250.00 CHAIN=2EE00B26CD10AA9A
+ [SAP SEALED ] SEQ=00000002 $3,400.00 CHAIN=05BA00C4DFDC1206
+ [SAP SEALED ] SEQ=00000003 $2,100.00 CHAIN=75E821287269B8AD
+--------------------------------------------------
+ SAP PRE-WIRE BLOCKS: 4  WIRE FRAMES WRITTEN: 14
+==================================================
+==================================================
+ MAINFRAME-AEGIS (z/OS COBOL) SETTLEMENT GATEWAY
+==================================================
+  SEQ=00000001 NONCE=SAP-WIRE-0000001 -&gt; POSTED   [OK_0000 ] POSTED=$      1,250.00
+  SEQ=00000002 NONCE=MQ-ATK05-AMOUNT  -&gt; REJECTED [E_HMAC  ] POSTED=$          0.00
+  SEQ=00000002 NONCE=MQ-ATK06-IBAN    -&gt; REJECTED [E_HMAC  ] POSTED=$          0.00
+  SEQ=00000002 NONCE=SAP-WIRE-0000001 -&gt; REJECTED [E_REPLAY] POSTED=$          0.00
+  SEQ=00000002 NONCE=MQ-ATK09-UNBAL   -&gt; REJECTED [E_BALANC] POSTED=$          0.00
+  SEQ=00000002 NONCE=MQ-ATK10-CHAIN   -&gt; REJECTED [E_CHAIN ] POSTED=$          0.00
+  SEQ=00000002 NONCE=SAP-WIRE-0000002 -&gt; POSTED   [OK_0000 ] POSTED=$      3,400.00
+  SEQ=00000003 NONCE=SAP-WIRE-0000003 -&gt; POSTED   [OK_0000 ] POSTED=$      2,100.00
+  SEQ=00000004..00000008 SMURF-01..05 -&gt; POSTED   [OK_0000 ] POSTED=$     24,500.00
+  SEQ=00000009 NONCE=SMURF-0000000006 -&gt; REJECTED [E_VELOC ] POSTED=$          0.00
+--------------------------------------------------
+ BATCH SUMMARY: POSTED=0000000008 REJECTED=0000000006
+ COMP-3 GL DR=$     31,250.00 CR=$     31,250.00
+ DOUBLE-ENTRY INVARIANT: BALANCED (0.00 DRIFT)
+ CHAIN HEAD  : 74E72A0E22837F85
+ LEDGER HASH : 13BA39652EE41005293AC6116CEA1B26876360482610779AFDCF44DF40563053
+==================================================
+ [SAP BLOCKED  ] ATK-12 Forged Mainframe Receipt -&gt; E_RCPT_HMAC
+ RECEIPTS VERIFIED (COBOL HMAC == ABAP HMAC): 14 / 14
+ POSTED: 8  REJECTED: 6  CONSERVATION: BALANCED</pre>
+
+    <footer>
+      <span>&copy; 2026 Jacob William Dishongh (<a href="https://github.com/jdishongh3">@jdishongh3</a>)</span>
+      <span><a href="studio.html">Launch Interactive Wire &amp; EBCDIC Studio &rarr;</a></span>
+    </footer>
+  </main>
+</body>
+</html>

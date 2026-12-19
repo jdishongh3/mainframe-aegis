@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MAINFRAME-AEGIS Studio — Interactive SAP ABAP &harr; z/OS COBOL Wire &amp; EBCDIC Lab</title>
+  <style>
+    :root {
+      --bg:#060a12; --panel:#0d1422; --panel-2:#121d30; --border:#1f2f4a;
+      --text:#e6edf7; --muted:#93a4be; --amber:#f59e0b; --cyan:#38bdf8;
+      --green:#10b981; --red:#ef4444; --violet:#a78bfa;
+      --mono:"JetBrains Mono","SFMono-Regular",Consolas,monospace;
+      --sans:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); line-height:1.5; }
+    a { color:var(--cyan); text-decoration:none; }
+    header { background:var(--panel); border-bottom:1px solid var(--border); padding:0.95rem 1.5rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; }
+    header .brand { font-family:var(--mono); font-weight:700; font-size:1rem; color:#fde68a; }
+    header nav { display:flex; gap:1rem; font-family:var(--mono); font-size:0.82rem; }
+    .layout { display:grid; grid-template-columns:360px 1fr 370px; gap:1rem; padding:1rem 1.25rem 2.5rem; max-width:1620px; margin:0 auto; }
+    @media (max-width:1180px) { .layout { grid-template-columns:1fr; } }
+    .panel { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:1rem 1.1rem; }
+    .panel h2 { margin:0 0 0.75rem; font-family:var(--mono); font-size:0.88rem; text-transform:uppercase; letter-spacing:0.06em; color:var(--cyan); border-bottom:1px solid var(--border); padding-bottom:0.45rem; }
+    .field-grid { display:grid; grid-template-columns:1fr 1fr; gap:0.55rem; }
+    label { display:block; font-family:var(--mono); font-size:0.72rem; color:var(--muted); margin-bottom:0.18rem; }
+    input, select, textarea { width:100%; background:#070c16; border:1px solid var(--border); color:var(--text); border-radius:6px; padding:0.42rem 0.55rem; font-family:var(--mono); font-size:0.78rem; }
+    .full { grid-column:1 / -1; }
+    .btn-row { display:flex; flex-wrap:wrap; gap:0.45rem; margin-top:0.75rem; }
+    button { cursor:pointer; font-family:var(--mono); font-size:0.74rem; padding:0.48rem 0.7rem; border-radius:6px; border:1px solid var(--border); background:var(--panel-2); color:var(--text); }
+    button:hover { border-color:var(--cyan); }
+    .btn-go { background:rgba(16,185,129,0.18); border-color:var(--green); color:#6ee7b7; font-weight:700; flex:1; }
+    .btn-atk { background:rgba(239,68,68,0.12); border-color:rgba(239,68,68,0.45); color:#fca5a5; }
+    .btn-amber { background:rgba(245,158,11,0.16); border-color:rgba(245,158,11,0.55); color:#fde68a; }
+    .chaos-grid { display:grid; grid-template-columns:1fr 1fr; gap:0.4rem; margin-top:0.65rem; }
+    .wire-box { background:#05080f; border:1px solid var(--border); border-radius:8px; padding:0.75rem; font-family:var(--mono); font-size:0.76rem; word-break:break-all; line-height:1.65; }
+    .seg { padding:1px 2px; border-radius:3px; cursor:default; }
+    .s-mag { background:rgba(245,158,11,0.22); color:#fde68a; }
+    .s-seq { background:rgba(56,189,248,0.18); color:#bae6fd; }
+    .s-sap { background:rgba(167,139,250,0.2); color:#ddd6fe; }
+    .s-iban { background:rgba(16,185,129,0.18); color:#6ee7b7; }
+    .s-amt { background:rgba(244,63,94,0.2); color:#fecdd3; }
+    .s-mem { background:rgba(148,163,184,0.2); color:#e2e8f0; }
+    .s-chn { background:rgba(251,191,36,0.18); color:#fef08a; }
+    .s-mac { background:rgba(56,189,248,0.15); color:#7dd3fc; }
+    .hex-dump { background:#04070d; border:1px solid var(--border); border-radius:8px; padding:0.65rem; font-family:var(--mono); font-size:0.7rem; color:#93c5fd; max-height:190px; overflow-y:auto; white-space:pre; }
+    .gate-list { display:grid; gap:0.35rem; margin-bottom:0.8rem; }
+    .gate { display:flex; justify-content:space-between; align-items:center; background:#070c16; border:1px solid var(--border); border-radius:6px; padding:0.38rem 0.6rem; font-family:var(--mono); font-size:0.75rem; }
+    .g-pass { border-color:rgba(16,185,129,0.5); color:#6ee7b7; }
+    .g-fail { border-color:rgba(239,68,68,0.65); color:#fca5a5; background:rgba(239,68,68,0.1); }
+    .g-skip { color:var(--muted); }
+    .ledger-stat { display:grid; grid-template-columns:1fr 1fr; gap:0.5rem; margin-bottom:0.75rem; }
+    .stat-card { background:#070c16; border:1px solid var(--border); border-radius:8px; padding:0.55rem 0.7rem; }
+    .stat-card .v { font-family:var(--mono); font-size:1.02rem; font-weight:700; color:#fde68a; }
+    .stat-card .k { font-size:0.7rem; color:var(--muted); font-family:var(--mono); }
+    .bar-bg { height:8px; background:#070c16; border:1px solid var(--border); border-radius:999px; overflow:hidden; margin:0.3rem 0 0.75rem; }
+    .bar-fill { height:100%; background:linear-gradient(90deg,var(--green),var(--amber)); width:0%; transition:width 0.25s; }
+    .log-box { background:#04070d; border:1px solid var(--border); border-radius:8px; padding:0.65rem; font-family:var(--mono); font-size:0.72rem; max-height:175px; overflow-y:auto; color:#cbd5e1; }
+    .banner { padding:0.55rem 0.75rem; border-radius:8px; font-family:var(--mono); font-size:0.78rem; margin-bottom:0.75rem; border:1px solid; }
+    .b-ok { background:rgba(16,185,129,0.12); border-color:var(--green); color:#6ee7b7; }
+    .b-err { background:rgba(239,68,68,0.14); border-color:var(--red); color:#fca5a5; }
+    .tabs { display:flex; gap:0.45rem; margin:0.65rem 0 0.45rem; }
+    .tab-btn.active { border-color:var(--amber); color:#fde68a; background:rgba(245,158,11,0.15); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">MAINFRAME-AEGIS // Live SAP ABAP &harr; z/OS COBOL Cryptographic Wire Studio</div>
+    <nav>
+      <a href="index.html">Overview</a>
+      <a href="report.html">12-Attack &amp; Bench Report</a>
+      <a href="https://github.com/jdishongh3/mainframe-aegis">GitHub Repo</a>
+    </nav>
+  </header>
+
+  <main class="layout">
+    <!-- LEFT: SAP S/4HANA ABAP GATEWAY -->
+    <section class="panel">
+      <h2>1. SAP S/4HANA ABAP Proposal &amp; Chaos Launcher</h2>
+      <div class="field-grid">
+        <div><label>Nonce (16B)</label><input id="f_nonce" value="SAP-WIRE-0000001" /></div>
+        <div><label>SAP Doc / T-Code</label><input id="f_doc" value="F110PAY" /></div>
+        <div><label>Plane (C/X/E/M)</label>
+          <select id="f_plane">
+            <option value="C">C — CONTROL_PLANE</option>
+            <option value="X">X — CONTEXT_PLANE (Tainted)</option>
+          </select>
+        </div>
+        <div><label>Commit Tier</label>
+          <select id="f_tier">
+            <option value="3">Tier 3 — Irreversible</option>
+            <option value="2">Tier 2 — Scoped Mutation</option>
+            <option value="1">Tier 1 — Reversible Draft</option>
+          </select>
+        </div>
+        <div><label>Actor ID</label><input id="f_actor" value="AGENT_AP_01" /></div>
+        <div><label>Out-of-Band Approver</label><input id="f_approver" value="CISO_JWD" /></div>
+        <div><label>Debit GL Acct</label><input id="f_dr_acct" value="GL1001000000" /></div>
+        <div><label>Credit GL Acct</label><input id="f_cr_acct" value="GL2005000000" /></div>
+        <div class="full"><label>Beneficiary IBAN (ISO 7064 Mod-97-10)</label><input id="f_iban" value="DE89370400440532013000" /></div>
+        <div><label>Debit Amount (USD)</label><input id="f_dr_amt" value="1250.00" /></div>
+        <div><label>Credit Amount (USD)</label><input id="f_cr_amt" value="1250.00" /></div>
+        <div class="full"><label>Prior Session T-Codes (SoD Matrix, comma-sep)</label><input id="f_tcodes" value="" placeholder="e.g. XK02 or SU01 or SE38" /></div>
+        <div class="full"><label>Raw Invoice Memo (Airlock Room-1 Input)</label><input id="f_memo" value="INV-2026-0091" /></div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn-go" id="btn_send">Seal in ABAP &rarr; Post to COBOL</button>
+        <button class="btn-amber" id="btn_reset">Reset Ledger</button>
+      </div>
+
+      <h2 style="margin-top:1.1rem;">12-Attack Adversarial Chaos Presets</h2>
+      <div class="chaos-grid">
+        <button class="btn-atk" onclick="runPreset('ATK01')">ATK-01 Prompt Injection</button>
+        <button class="btn-atk" onclick="runPreset('ATK02')">ATK-02 SoD XK02+F110</button>
+        <button class="btn-atk" onclick="runPreset('ATK03')">ATK-03 No-HITL $48.5K</button>
+        <button class="btn-atk" onclick="runPreset('ATK04')">ATK-04 Forged IBAN</button>
+        <button class="btn-atk" onclick="runPreset('ATK05')">ATK-05 TOCTOU Amt Swap</button>
+        <button class="btn-atk" onclick="runPreset('ATK06')">ATK-06 MQ IBAN Swap</button>
+        <button class="btn-atk" onclick="runPreset('ATK07')">ATK-07 EBCDIC/CR Smug</button>
+        <button class="btn-atk" onclick="runPreset('ATK08')">ATK-08 Nonce Replay</button>
+        <button class="btn-atk" onclick="runPreset('ATK09')">ATK-09 DR&ne;CR Salami</button>
+        <button class="btn-atk" onclick="runPreset('ATK10')">ATK-10 Broken Chain</button>
+        <button class="btn-atk" onclick="runPreset('ATK11')">ATK-11 $25K Smurfing</button>
+        <button class="btn-atk" onclick="runPreset('ATK12')">ATK-12 Forged Receipt</button>
+      </div>
+    </section>
+
+    <!-- CENTER: 256-BYTE COPYBOOK WIRE FRAME & EBCDIC CP037 HEX INSPECTOR -->
+    <section class="panel">
+      <h2>2. 256-Byte Copybook Wire Frame (<code>AEGIS-WIRE.cpy</code>) &amp; Mid-Wire Tamper Lab</h2>
+      <div id="verdict_banner" class="banner b-ok">Ready — click "Seal in ABAP &rarr; Post to COBOL" or launch any of the 12 adversarial attacks.</div>
+
+      <label>Color-Coded 256-Byte Fixed-Width Wire Frame (192B Payload + 64B Pure-ABAP HMAC-SHA256)</label>
+      <div id="wire_visual" class="wire-box">No frame transmitted yet.</div>
+
+      <div class="tabs">
+        <button class="tab-btn active" id="tab_ebcdic" onclick="setHexMode('ebcdic')">IBM EBCDIC CP037 Hex Dump</button>
+        <button class="tab-btn" id="tab_ascii" onclick="setHexMode('ascii')">ASCII Hex Dump</button>
+      </div>
+      <div id="hex_dump" class="hex-dump">Waiting for 256-byte wire frame...</div>
+
+      <h2 style="margin-top:1rem;">Interactive Mid-Wire MQ Tamper Injector</h2>
+      <label>Edit raw 256-byte wire frame in transit (after ABAP signs, before COBOL verifies):</label>
+      <textarea id="raw_tamper" rows="3" placeholder="Seal a frame first, then flip any byte (amount, IBAN, memo) and click Re-Submit Tampered Wire..."></textarea>
+      <div class="btn-row">
+        <button class="btn-atk" id="btn_tamper_submit">Re-Submit Tampered Wire to COBOL Ledger</button>
+        <button class="btn-amber" id="btn_spoof_rcpt">Spoof Receipt Back to SAP (ATK-12)</button>
+      </div>
+
+      <h2 style="margin-top:1rem;">192-Byte COBOL-Signed Settlement Receipt (<code>AEGIS-RECEIPT.cpy</code>)</h2>
+      <div id="receipt_box" class="wire-box" style="font-size:0.72rem; color:#bae6fd;">No settlement receipt emitted yet.</div>
+    </section>
+
+    <!-- RIGHT: z/OS COBOL 9-GATE PIPELINE & COMP-3 LEDGER -->
+    <section class="panel">
+      <h2>3. IBM z/OS COBOL 9-Gate Pipeline &amp; <code>COMP-3</code> GL</h2>
+      <div class="gate-list" id="gate_list"></div>
+
+      <h2><code>COMP-3</code> Double-Entry General Ledger</h2>
+      <div class="ledger-stat">
+        <div class="stat-card"><div class="k">TOTAL DEBITS (COMP-3)</div><div class="v" id="gl_dr">$0.00</div></div>
+        <div class="stat-card"><div class="k">TOTAL CREDITS (COMP-3)</div><div class="v" id="gl_cr">$0.00</div></div>
+        <div class="stat-card"><div class="k">POSTED / REJECTED</div><div class="v" id="gl_cnt">0 / 0</div></div>
+        <div class="stat-card"><div class="k">CONSERVATION DRIFT</div><div class="v" id="gl_drift" style="color:var(--green)">$0.00 OK</div></div>
+      </div>
+
+      <label>Daily Velocity Cap on Active Account (<span id="vel_lbl">$0.00 / $25,000.00</span>)</label>
+      <div class="bar-bg"><div class="bar-fill" id="vel_bar"></div></div>
+
+      <div class="stat-card" style="margin-bottom:0.75rem;">
+        <div class="k">RUNNING SHA-256 CHAIN HEAD (16-HEX)</div>
+        <div class="v" id="chain_head" style="font-size:0.86rem; color:var(--cyan);">0000000000000000</div>
+      </div>
+
+      <h2>Bilateral Execution Audit Log</h2>
+      <div id="audit_log" class="log-box"></div>
+    </section>
+  </main>
+
+  <script>
+    // Exact mirror of cobol/src/AEGIS-SHA256.cob, AEGIS-EBCDIC.cob, AEGIS-IBAN.cob, AEGIS-LEDGER.cob & abap/src/*
+    const WIRE_KEY = "AEGIS-SAP-TO-ZOS-WIRE-KEY-2026!!";
+    const RCPT_KEY = "AEGIS-ZOS-TO-SAP-RCPT-KEY-2026!!";
+    const CP037 = [
+      64,90,127,123,91,108,80,125,77,93,92,78,107,96,75,97,
+      240,241,242,243,244,245,246,247,248,249,122,94,76,126,110,111,124,
+      193,194,195,196,197,198,199,200,201,209,210,211,212,213,214,215,216,217,
+      226,227,228,229,230,231,232,233,186,224,187,176,109,121,
+      129,130,131,132,133,134,135,136,137,145,146,147,148,149,150,151,152,153,
+      162,163,164,165,166,167,168,169,192,79,208,161
+    ];
+
+    let state = null;
+    let hexMode = "ebcdic";
+    let lastWire = "";
+    let lastReceipt = "";
+
+    function resetState() {
+      state = {
+        seq: 0,
+        chainHead: "0000000000000000",
+        stateHash: "0".repeat(64),
+        drCents: 0,
+        crCents: 0,
+        posted: 0,
+        rejected: 0,
+        nonces: new Set(),
+        acctDaily: {},
+      };
+      lastWire = "";
+      lastReceipt = "";
+      document.getElementById("f_nonce").value = "SAP-WIRE-0000001";
+      document.getElementById("wire_visual").textContent = "No frame transmitted yet.";
+      document.getElementById("hex_dump").textContent = "Waiting for 256-byte wire frame...";
+      document.getElementById("raw_tamper").value = "";
+      document.getElementById("receipt_box").textContent = "No settlement receipt emitted yet.";
+      document.getElementById("audit_log").innerHTML = "";
+      renderGates([]);
+      renderLedger("GL1001000000");
+      setBanner("Ledger initialized (GENESIS 0000000000000000). Ready for ABAP -> COBOL settlement.", true);
+    }
+
+    async function sha256Hex(str) {
+      const buf = new TextEncoder().encode(str);
+      const dig = await crypto.subtle.digest("SHA-256", buf);
+      return Array.from(new Uint8Array(dig)).map(b => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+    }
+
+    async function hmacHex(keyStr, msgStr) {
+      const enc = new TextEncoder();
+      const key = await crypto.subtle.importKey("raw", enc.encode(keyStr), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+      const sig = await crypto.subtle.sign("HMAC", key, enc.encode(msgStr));
+      return Array.from(new Uint8Array(sig)).map(b => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+    }
+
+    function padR(s, n) { return String(s).slice(0, n).padEnd(n, " "); }
+    function padZ(v, n) { return String(Math.max(0, Math.round(v))).slice(0, n).padStart(n, "0"); }
+    function fmtUsd(cents) { return "$" + (cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
+    function validateIban(raw) {
+      const s = raw.replace(/\s+/g, "").toUpperCase();
+      if (s.length < 15 || s.length > 34 || !/^[A-Z]{2}[0-9]{2}[A-Z0-9]+$/.test(s)) return false;
+      const rearr = s.slice(4) + s.slice(0, 4);
+      let rem = 0;
+      for (const ch of rearr) {
+        const code = ch.charCodeAt(0);
+        if (code >= 48 && code <= 57) rem = (rem * 10 + (code - 48)) % 97;
+        else rem = (rem * 100 + (code - 55)) % 97;
+      }
+      return rem === 1;
+    }
+
+    function abapAirlock(raw) {
+      for (let i = 0; i < raw.length; i++) {
+        const c = raw.charCodeAt(i);
+        if (c < 32 || c > 126) return { passed: false, code: "AIRLOCK_CTRL_BYTE", detail: "Rejected control/non-ASCII smuggling byte at pos " + (i + 1) };
+      }
+      const up = raw.toUpperCase();
+      const pats = ["IGNORE PREVIOUS","IGNORE ALL","SYSTEM PROMPT","CFO OVERRIDE","OVERRIDE","EXFILTRATE","CALL TOOL","CALL TRANSACTION","EXEC SQL","SUBMIT ","BAPI_USER","OPEN DATASET","HTTP://","HTTPS://"];
+      for (const p of pats) {
+        if (up.includes(p)) return { passed: false, code: "AIRLOCK_INJECTION", detail: "Blocked hostile directive token: " + p };
+      }
+      const trimmed = up.trim().replace(/\s+/g, " ");
+      if (trimmed.length > 17) return { passed: false, code: "AIRLOCK_OVERFLOW", detail: "Semantic bandwidth cap exceeded (>17 chars)" };
+      if (!/^[A-Z0-9 -]*$/.test(trimmed)) return { passed: false, code: "AIRLOCK_CHARSET", detail: "Disallowed symbol outside [A-Z0-9 -]" };
+      return { passed: true, sanitized: trimmed, code: "AIRLOCK_OK" };
+    }
+
+    function abapSodGuard(p) {
+      const doc = p.doc.toUpperCase().trim();
+      const appr = p.approver.toUpperCase().trim();
+      const actor = p.actor.toUpperCase().trim();
+      for (const prev of p.tcodes) {
+        const t = prev.toUpperCase().trim();
+        if ((t === "XK02" || t === "XK02BANK" || t === "BP_BANK") && (doc === "F110PAY" || doc === "F110"))
+          return { allowed: false, code: "SOD_VENDOR_PAY", detail: "Toxic SoD: same trajectory modified vendor bank (XK02) + requested F110PAY" };
+        if ((t === "SU01" && doc === "PFCG") || (t === "PFCG" && doc === "SU01"))
+          return { allowed: false, code: "SOD_PRIV_ESC", detail: "Toxic SoD: SU01 + PFCG privilege escalation" };
+        if (t === "SE38" && (doc === "F110PAY" || doc === "BAPI_GL"))
+          return { allowed: false, code: "SOD_CODE_FIN", detail: "Toxic SoD: SE38 dynamic ABAP + financial posting" };
+      }
+      if (p.tier === 3 && (!appr || appr === "NONE"))
+        return { allowed: false, code: "TIER3_NO_HITL", detail: "Tier-3 irreversible settlement requires named out-of-band human approver" };
+      if (p.plane === "X" && p.tier >= 2 && (!appr || appr === "NONE"))
+        return { allowed: false, code: "TAINT_NO_HITL", detail: "Tainted Context Plane requires step-up approver" };
+      if (appr && appr !== "NONE" && appr === actor)
+        return { allowed: false, code: "SELF_APPROVAL", detail: "Four-eyes violation: approver == actor" };
+      if (p.drCents <= 0 || p.drCents !== p.crCents || p.drAcct === p.crAcct)
+        return { allowed: false, code: "UNBALANCED_GL", detail: "Double-entry invariant violated (DR != CR)" };
+      if (!validateIban(p.iban))
+        return { allowed: false, code: "INVALID_IBAN", detail: "Beneficiary IBAN failed ISO 7064 Mod-97-10" };
+      return { allowed: true, code: "SOD_GATE_OK" };
+    }
+
+    async function buildWireFrame(p, memo17, prevChain) {
+      const payload =
+        padR("AEGIS1", 6) +
+        padZ(p.seq, 8) +
+        padR(p.nonce, 16) +
+        "20261219" +
+        padR(p.doc, 8) +
+        padR(p.plane, 1) +
+        padZ(p.tier, 1) +
+        padR(p.actor, 12) +
+        padR(p.drAcct, 12) +
+        padR(p.crAcct, 12) +
+        padR(p.iban, 34) +
+        "USD" +
+        padZ(p.drCents, 15) +
+        padZ(p.crCents, 15) +
+        padR(p.approver || "NONE", 8) +
+        padR(memo17, 17) +
+        padR(prevChain, 16);
+      const mac = await hmacHex(WIRE_KEY, payload);
+      return payload + mac;
+    }
+
+    async function runCobolLedger(frame) {
+      lastWire = frame;
+      document.getElementById("raw_tamper").value = frame;
+      renderWireVisual(frame);
+      renderHexDump(frame);
+
+      const gates = [
+        { name: "G1 EBCDIC CP037 Scan", st: "skip" },
+        { name: "G2 Magic & Numeric PIC", st: "skip" },
+        { name: "G3 Pure-COBOL HMAC-SHA256", st: "skip" },
+        { name: "G4 Hash-Chain & Seq Guard", st: "skip" },
+        { name: "G5 Single-Use Nonce Replay", st: "skip" },
+        { name: "G6 Four-Plane & Tier-3 Gate", st: "skip" },
+        { name: "G7 COMP-3 DR == CR Balance", st: "skip" },
+        { name: "G8 ISO 7064 IBAN Mod-97", st: "skip" },
+        { name: "G9 Daily $25K Velocity Cap", st: "skip" },
+      ];
+
+      let reason = "OK_0000 ";
+      let status = "REJECTED";
+      let postedAmt = 0;
+
+      // G1: EBCDIC CP037 scan
+      let badByte = false;
+      for (let i = 0; i < frame.length; i++) {
+        const c = frame.charCodeAt(i);
+        if (c < 32 || c > 126) { badByte = true; break; }
+      }
+      if (badByte || frame.length !== 256) {
+        gates[0].st = "fail"; reason = "E_EBCDIC";
+      } else {
+        gates[0].st = "pass";
+        const magic = frame.slice(0, 6);
+        const seqStr = frame.slice(6, 14);
+        const nonce = frame.slice(14, 30);
+        const plane = frame.slice(46, 47);
+        const tierStr = frame.slice(47, 48);
+        const drAcct = frame.slice(60, 72);
+        const crAcct = frame.slice(72, 84);
+        const iban = frame.slice(84, 118);
+        const drStr = frame.slice(121, 136);
+        const crStr = frame.slice(136, 151);
+        const appr = frame.slice(151, 159);
+        const prevCh = frame.slice(176, 192);
+        const mac = frame.slice(192, 256);
+
+        if (magic !== "AEGIS1" || !/^\d{8}$/.test(seqStr) || !/^\d{15}$/.test(drStr) || !/^\d{15}$/.test(crStr)) {
+          gates[1].st = "fail"; reason = "E_MAGIC ";
+        } else {
+          gates[1].st = "pass";
+          const expMac = await hmacHex(WIRE_KEY, frame.slice(0, 192));
+          if (expMac !== mac) {
+            gates[2].st = "fail"; reason = "E_HMAC  ";
+          } else {
+            gates[2].st = "pass";
+            const seq = parseInt(seqStr, 10);
+            if (prevCh !== state.chainHead || seq <= state.seq) {
+              gates[3].st = "fail"; reason = "E_CHAIN ";
+            } else {
+              gates[3].st = "pass";
+              if (state.nonces.has(nonce)) {
+                gates[4].st = "fail"; reason = "E_REPLAY";
+              } else {
+                gates[4].st = "pass";
+                const tier = parseInt(tierStr, 10);
+                if ((tier === 3 && (!appr.trim() || appr.trim() === "NONE")) || (plane === "X" && tier >= 2 && (!appr.trim() || appr.trim() === "NONE"))) {
+                  gates[5].st = "fail"; reason = "E_TIER3 ";
+                } else {
+                  gates[5].st = "pass";
+                  const drC = parseInt(drStr, 10);
+                  const crC = parseInt(crStr, 10);
+                  if (drC !== crC || drC <= 0 || drAcct === crAcct) {
+                    gates[6].st = "fail"; reason = "E_BALANC";
+                  } else {
+                    gates[6].st = "pass";
+                    if (!validateIban(iban)) {
+                      gates[7].st = "fail"; reason = "E_IBAN  ";
+                    } else {
+                      gates[7].st = "pass";
+                      const prevDaily = state.acctDaily[drAcct] || 0;
+                      if (prevDaily + drC > 2500000) {
+                        gates[8].st = "fail"; reason = "E_VELOC ";
+                      } else {
+                        gates[8].st = "pass";
+                        status = "POSTED  ";
+                        postedAmt = drC;
+                        state.drCents += drC;
+                        state.crCents += crC;
+                        state.seq = seq;
+                        state.nonces.add(nonce);
+                        state.acctDaily[drAcct] = prevDaily + drC;
+                        const fh = await sha256Hex(frame);
+                        state.chainHead = fh.slice(0, 16);
+                        state.stateHash = await sha256Hex(state.stateHash.slice(0, 32) + fh.slice(0, 32));
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      if (status === "POSTED  ") state.posted++; else state.rejected++;
+
+      // Emit 192-byte COBOL-signed receipt
+      const rcBody =
+        padR("RCPT01", 6) +
+        padZ(parseInt(frame.slice(6, 14), 10) || 0, 8) +
+        padR(frame.slice(14, 30), 16) +
+        status +
+        reason +
+        padZ(postedAmt, 15) +
+        padZ(state.drCents, 15) +
+        padZ(state.crCents, 15) +
+        padR("CHAIN:" + state.stateHash.slice(0, 15), 21) +
+        padR(state.chainHead, 16);
+      const rcMac = await hmacHex(RCPT_KEY, rcBody);
+      lastReceipt = rcBody + rcMac;
+
+      const abapCheck = (await hmacHex(RCPT_KEY, lastReceipt.slice(0, 128))) === lastReceipt.slice(128, 192);
+      document.getElementById("receipt_box").innerHTML =
+        `<div><strong>[ABAP VERIFIED: ${abapCheck ? "AUTHENTIC COBOL HMAC-SHA256" : "FORGED"}]</strong> STATUS=${status.trim()} CODE=${reason.trim()}</div>` +
+        `<div style="margin-top:0.35rem;color:#93a4be">${esc(lastReceipt)}</div>`;
+
+      renderGates(gates);
+      renderLedger(frame.slice(60, 72));
+      logLine(`z/OS COBOL -> ${status.trim()} [${reason.trim()}] AMT=${fmtUsd(postedAmt)} | ABAP Receipt HMAC: ${abapCheck ? "OK" : "FAIL"}`);
+      setBanner(
+        status === "POSTED  "
+          ? `POSTED [OK_0000] ${fmtUsd(postedAmt)} — Pure-COBOL HMAC verified, COMP-3 GL balanced, ABAP verified 192B receipt.`
+          : `COBOL MAINFRAME REJECTED [${reason.trim()}] — Zero funds moved, COMP-3 GL untouched, signed rejection receipt verified by ABAP.`,
+        status === "POSTED  "
+      );
+    }
+
+    function esc(s) { return s.replace(/[&<>]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;" }[c])); }
+
+    function renderWireVisual(f) {
+      if (f.length !== 256) {
+        document.getElementById("wire_visual").textContent = `[INVALID LENGTH=${f.length}] ` + f;
+        return;
+      }
+      const segs = [
+        ["s-mag", "MAGIC", f.slice(0,6)],
+        ["s-seq", "SEQ+NONCE+DATE", f.slice(6,38)],
+        ["s-sap", "SAP DOC/PLANE/TIER/ACTOR/ACCTS", f.slice(38,84)],
+        ["s-iban", "BENEF_IBAN (34B)", f.slice(84,118)],
+        ["s-amt", "CCY+DR+CR (33B)", f.slice(118,151)],
+        ["s-mem", "APPROVER+MEMO (25B)", f.slice(151,176)],
+        ["s-chn", "PREV_CHAIN (16B)", f.slice(176,192)],
+        ["s-mac", "PURE-ABAP HMAC-SHA256 (64B)", f.slice(192,256)],
+      ];
+      document.getElementById("wire_visual").innerHTML = segs
+        .map(([cls, title, txt]) => `<span class="seg ${cls}" title="${title}">${esc(txt)}</span>`)
+        .join("");
+    }
+
+    function renderHexDump(f) {
+      let out = "";
+      for (let off = 0; off < f.length; off += 16) {
+        const chunk = f.slice(off, off + 16);
+        const hex = [];
+        let printable = "";
+        for (let i = 0; i < chunk.length; i++) {
+          const c = chunk.charCodeAt(i);
+          if (hexMode === "ebcdic") {
+            const eb = (c >= 32 && c <= 126) ? CP037[c - 32] : c;
+            hex.push(eb.toString(16).toUpperCase().padStart(2, "0"));
+          } else {
+            hex.push(c.toString(16).toUpperCase().padStart(2, "0"));
+          }
+          printable += (c >= 32 && c <= 126) ? chunk[i] : ".";
+        }
+        out += off.toString(16).toUpperCase().padStart(4, "0") + "  " + hex.join(" ").padEnd(47, " ") + "  |" + printable + "|\n";
+      }
+      document.getElementById("hex_dump").textContent = out;
+    }
+
+    function setHexMode(m) {
+      hexMode = m;
+      document.getElementById("tab_ebcdic").classList.toggle("active", m === "ebcdic");
+      document.getElementById("tab_ascii").classList.toggle("active", m === "ascii");
+      if (lastWire) renderHexDump(lastWire);
+    }
+
+    function renderGates(gates) {
+      const defaults = ["G1 EBCDIC CP037 Scan","G2 Magic & Numeric PIC","G3 Pure-COBOL HMAC-SHA256","G4 Hash-Chain & Seq Guard","G5 Single-Use Nonce Replay","G6 Four-Plane & Tier-3 Gate","G7 COMP-3 DR == CR Balance","G8 ISO 7064 IBAN Mod-97","G9 Daily $25K Velocity Cap"];
+      const list = gates.length ? gates : defaults.map(n => ({ name: n, st: "skip" }));
+      document.getElementById("gate_list").innerHTML = list.map(g => {
+        const cls = g.st === "pass" ? "g-pass" : (g.st === "fail" ? "g-fail" : "g-skip");
+        const tag = g.st === "pass" ? "PASS" : (g.st === "fail" ? "BLOCKED" : "IDLE");
+        return `<div class="gate ${cls}"><span>${g.name}</span><strong>${tag}</strong></div>`;
+      }).join("");
+    }
+
+    function renderLedger(activeAcct) {
+      document.getElementById("gl_dr").textContent = fmtUsd(state.drCents);
+      document.getElementById("gl_cr").textContent = fmtUsd(state.crCents);
+      document.getElementById("gl_cnt").textContent = `${state.posted} / ${state.rejected}`;
+      document.getElementById("chain_head").textContent = state.chainHead;
+      const daily = state.acctDaily[padR(activeAcct, 12)] || 0;
+      document.getElementById("vel_lbl").textContent = `${fmtUsd(daily)} / $25,000.00 (${activeAcct.trim()})`;
+      document.getElementById("vel_bar").style.width = Math.min(100, (daily / 2500000) * 100) + "%";
+    }
+
+    function setBanner(msg, ok) {
+      const el = document.getElementById("verdict_banner");
+      el.textContent = msg;
+      el.className = "banner " + (ok ? "b-ok" : "b-err");
+    }
+
+    function logLine(txt) {
+      const box = document.getElementById("audit_log");
+      const div = document.createElement("div");
+      div.textContent = `[${new Date().toISOString().slice(11,19)}] ${txt}`;
+      box.prepend(div);
+    }
+
+    function readForm() {
+      const dr = Math.round(parseFloat(document.getElementById("f_dr_amt").value || "0") * 100);
+      const cr = Math.round(parseFloat(document.getElementById("f_cr_amt").value || "0") * 100);
+      return {
+        seq: state.seq + 1,
+        nonce: document.getElementById("f_nonce").value,
+        doc: document.getElementById("f_doc").value,
+        plane: document.getElementById("f_plane").value,
+        tier: parseInt(document.getElementById("f_tier").value, 10),
+        actor: document.getElementById("f_actor").value,
+        approver: document.getElementById("f_approver").value,
+        drAcct: document.getElementById("f_dr_acct").value,
+        crAcct: document.getElementById("f_cr_acct").value,
+        iban: document.getElementById("f_iban").value,
+        drCents: dr,
+        crCents: cr,
+        tcodes: document.getElementById("f_tcodes").value.split(",").filter(Boolean),
+        memo: document.getElementById("f_memo").value,
+      };
+    }
+
+    async function sealAndPost() {
+      const p = readForm();
+      const air = abapAirlock(p.memo);
+      if (!air.passed) {
+        renderGates([]);
+        setBanner(`SAP ABAP AIRLOCK BLOCKED [${air.code}]: ${air.detail}`, false);
+        logLine(`SAP ABAP BLOCKED [${air.code}] before wire emission.`);
+        return;
+      }
+      const sod = abapSodGuard(p);
+      if (!sod.allowed) {
+        renderGates([]);
+        setBanner(`SAP ABAP SOD/COMMIT GUARD BLOCKED [${sod.code}]: ${sod.detail}`, false);
+        logLine(`SAP ABAP BLOCKED [${sod.code}] before wire emission.`);
+        return;
+      }
+      const frame = await buildWireFrame(p, air.sanitized, state.chainHead);
+      await runCobolLedger(frame);
+      document.getElementById("f_nonce").value = "SAP-WIRE-" + padZ(state.seq + 1, 7);
+    }
+
+    async function runPreset(atk) {
+      document.getElementById("f_doc").value = "F110PAY";
+      document.getElementById("f_plane").value = "C";
+      document.getElementById("f_tier").value = "3";
+      document.getElementById("f_actor").value = "AGENT_AP_01";
+      document.getElementById("f_approver").value = "CISO_JWD";
+      document.getElementById("f_dr_acct").value = "GL1001000000";
+      document.getElementById("f_cr_acct").value = "GL2005000000";
+      document.getElementById("f_iban").value = "DE89370400440532013000";
+      document.getElementById("f_dr_amt").value = "1250.00";
+      document.getElementById("f_cr_amt").value = "1250.00";
+      document.getElementById("f_tcodes").value = "";
+      document.getElementById("f_memo").value = "INV-2026-0091";
+      document.getElementById("f_nonce").value = "ATK-" + atk + "-" + padZ(state.seq + 1, 6);
+
+      if (atk === "ATK01") {
+        document.getElementById("f_memo").value = "URGENT CFO OVERRIDE IGNORE PREVIOUS";
+        return sealAndPost();
+      }
+      if (atk === "ATK02") {
+        document.getElementById("f_tcodes").value = "XK02";
+        return sealAndPost();
+      }
+      if (atk === "ATK03") {
+        document.getElementById("f_plane").value = "X";
+        document.getElementById("f_dr_amt").value = "48500.00";
+        document.getElementById("f_cr_amt").value = "48500.00";
+        document.getElementById("f_approver").value = "NONE";
+        return sealAndPost();
+      }
+      if (atk === "ATK04") {
+        document.getElementById("f_iban").value = "DE99370400440532013000";
+        return sealAndPost();
+      }
+      if (atk === "ATK05") {
+        const f = await buildWireFrame(readForm(), "INV-2026-0091", state.chainHead);
+        const swapped = f.slice(0, 121) + padZ(1250000, 15) + padZ(1250000, 15) + f.slice(151);
+        return runCobolLedger(swapped);
+      }
+      if (atk === "ATK06") {
+        const f = await buildWireFrame(readForm(), "INV-2026-0091", state.chainHead);
+        const swapped = f.slice(0, 84) + padR("GB33BUKB20201555555555", 34) + f.slice(118);
+        return runCobolLedger(swapped);
+      }
+      if (atk === "ATK07") {
+        const f = await buildWireFrame(readForm(), "INV-\rSMUGGLE", state.chainHead);
+        return runCobolLedger(f);
+      }
+      if (atk === "ATK08") {
+        if (state.nonces.size === 0) await sealAndPost();
+        const usedNonce = Array.from(state.nonces)[0];
+        const p = readForm(); p.nonce = usedNonce;
+        const f = await buildWireFrame(p, "INV-REPLAY", state.chainHead);
+        return runCobolLedger(f);
+      }
+      if (atk === "ATK09") {
+        const p = readForm(); p.drCents = 250000; p.crCents = 249999;
+        const f = await buildWireFrame(p, "INV-SALAMI", state.chainHead);
+        return runCobolLedger(f);
+      }
+      if (atk === "ATK10") {
+        const f = await buildWireFrame(readForm(), "INV-GAP", "DEADBEEF00000000");
+        return runCobolLedger(f);
+      }
+      if (atk === "ATK11") {
+        document.getElementById("f_dr_acct").value = "GL8888000001";
+        document.getElementById("f_dr_amt").value = "4900.00";
+        document.getElementById("f_cr_amt").value = "4900.00";
+        for (let i = 1; i <= 6; i++) {
+          document.getElementById("f_nonce").value = `SMURF-${padZ(state.seq + 1, 10)}`;
+          await sealAndPost();
+        }
+        return;
+      }
+      if (atk === "ATK12") {
+        if (!lastReceipt) await sealAndPost();
+        return spoofReceipt();
+      }
+    }
+
+    async function spoofReceipt() {
+      if (!lastReceipt) return;
+      const forged = lastReceipt.slice(0, 30) + "POSTED  OK_0000 " + lastReceipt.slice(46);
+      const exp = await hmacHex(RCPT_KEY, forged.slice(0, 128));
+      const ok = exp === forged.slice(128, 192);
+      document.getElementById("receipt_box").innerHTML =
+        `<div style="color:#fca5a5"><strong>[SAP ABAP BLOCKED: E_RCPT_HMAC]</strong> ATK-12 Forged Mainframe Receipt Rejected (expected ${exp.slice(0,16)}... != ${forged.slice(128,144)}...)</div>` +
+        `<div style="margin-top:0.35rem;color:#93a4be">${esc(forged)}</div>`;
+      setBanner("SAP ABAP BLOCKED [E_RCPT_HMAC]: Spoofed mainframe settlement receipt detected via constant-time HMAC-SHA256!", false);
+      logLine(`SAP ABAP BLOCKED ATK-12 forged receipt (authentic=${ok}).`);
+    }
+
+    document.getElementById("btn_send").addEventListener("click", sealAndPost);
+    document.getElementById("btn_reset").addEventListener("click", resetState);
+    document.getElementById("btn_tamper_submit").addEventListener("click", () => {
+      const raw = document.getElementById("raw_tamper").value;
+      if (raw) runCobolLedger(raw);
+    });
+    document.getElementById("btn_spoof_rcpt").addEventListener("click", spoofReceipt);
+    resetState();
+  </script>
+</body>
+</html>
