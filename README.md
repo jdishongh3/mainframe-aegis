@@ -6,7 +6,7 @@
 [![Code Purity](https://img.shields.io/badge/Code-100%25_ABAP_%26_COBOL-38bdf8.svg)](.gitattributes)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**`mainframe-aegis`** (Layer 8 of the [`@jdishongh3`](https://github.com/jdishongh3) Vertical Security Architecture) is a zero-dependency cryptographic airlock, SAP Segregation-of-Duties (SoD) taint lattice, and `COMP-3` double-entry core settlement firewall bridging **Autonomous AI Agents**, **SAP S/4HANA (Clean Core OO ABAP 7.58)**, and **IBM z/OS Mainframes (IBM Column-72 Fixed-Format COBOL)**.
+**`mainframe-aegis`** (Layer 9 of the [`@jdishongh3`](https://github.com/jdishongh3) 10-Layer Vertical Security Architecture) is a zero-dependency cryptographic airlock, SAP Segregation-of-Duties (SoD) taint lattice, and `COMP-3` double-entry core settlement firewall bridging **Autonomous AI Agents**, **SAP S/4HANA (Clean Core OO ABAP 7.58)**, and **IBM z/OS Mainframes (IBM Column-72 Fixed-Format COBOL)**.
 
 Every single line of application logic, cryptography, parsing, accounting, and testing (`3,560 LOC` across 18 files) is written **100.0% in pure ABAP and pure COBOL**—with **zero C/Python/Go/JS application code** and **zero external cryptographic libraries**.
 
