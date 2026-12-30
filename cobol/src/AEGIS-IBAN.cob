@@ -21,6 +21,9 @@
        LINKAGE SECTION.
        01  LK-IBAN-BLK.
            05  LK-IBAN-IN              PIC X(34).
+           05  LK-IBAN-ARR REDEFINES LK-IBAN-IN.
+               10  LK-IBAN-B           USAGE BINARY-CHAR UNSIGNED
+                                       OCCURS 34.
            05  LK-IBAN-VALID           PIC 9(01).
            05  LK-IBAN-MOD97           PIC 9(02).
 
@@ -33,7 +36,9 @@
       *    Determine trimmed IBAN length (strip trailing spaces only)
            MOVE 34 TO WS-LEN
            PERFORM UNTIL WS-LEN = 0
-               OR LK-IBAN-IN(WS-LEN:1) NOT = SPACE
+               IF LK-IBAN-IN(WS-LEN:1) NOT = SPACE
+                   EXIT PERFORM
+               END-IF
                SUBTRACT 1 FROM WS-LEN
            END-PERFORM
 
@@ -43,8 +48,7 @@
 
       *    Validate characters: [1..2]=A-Z, [3..4]=0-9, [5..N]=A-Z0-9
            PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > WS-LEN
-               MOVE LK-IBAN-IN(WS-I:1) TO WS-CH
-               COMPUTE WS-ORD = FUNCTION ORD(WS-CH) - 1
+               MOVE LK-IBAN-B(WS-I) TO WS-ORD
                IF WS-I <= 2
                    IF WS-ORD < 65 OR WS-ORD > 90
                        MOVE 1 TO WS-BAD
@@ -67,14 +71,21 @@
                GOBACK
            END-IF
 
+      *    ISO 13616 check digits must be in valid range 02..98
+           IF LK-IBAN-IN(3:2) = "00"
+               OR LK-IBAN-IN(3:2) = "01"
+               OR LK-IBAN-IN(3:2) = "99"
+               GOBACK
+           END-IF
+
       *    ISO 13616 Rearrangement: process [5..WS-LEN] then [1..4]
            MOVE 0 TO WS-REM
            PERFORM VARYING WS-I FROM 5 BY 1 UNTIL WS-I > WS-LEN
-               MOVE LK-IBAN-IN(WS-I:1) TO WS-CH
+               MOVE LK-IBAN-B(WS-I) TO WS-ORD
                PERFORM 1000-ACCUM-MOD97
            END-PERFORM
            PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > 4
-               MOVE LK-IBAN-IN(WS-I:1) TO WS-CH
+               MOVE LK-IBAN-B(WS-I) TO WS-ORD
                PERFORM 1000-ACCUM-MOD97
            END-PERFORM
 
@@ -86,7 +97,6 @@
            GOBACK.
 
        1000-ACCUM-MOD97.
-           COMPUTE WS-ORD = FUNCTION ORD(WS-CH) - 1
            IF WS-ORD >= 48 AND WS-ORD <= 57
                COMPUTE WS-VAL = WS-ORD - 48
                COMPUTE WS-ACC = (WS-REM * 10) + WS-VAL

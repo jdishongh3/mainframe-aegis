@@ -13,12 +13,38 @@
        DATA DIVISION.
        WORKING-STORAGE SECTION.
        01  WS-INIT-FLAG                PIC 9(01) VALUE 0.
+       01  WS-IS-BE                    PIC 9(01) VALUE 0.
        01  WS-HEX-CHARS                PIC X(16)
                                        VALUE "0123456789ABCDEF".
+       01  WS-HEX-LUT.
+           05  WS-HEX-BYTE             PIC X(02) OCCURS 256.
 
-       01  WS-POW2-TBL.
-           05  WS-POW2                 USAGE BINARY-LONG UNSIGNED
-                                       OCCURS 32.
+      * 3 KB L1-Resident Bit-Shift Tables (Zero GMP in SHA-256 Rounds)
+       01  WS-SHIFT-LUTS.
+           05  WS-SHR1                 USAGE BINARY-CHAR UNSIGNED
+                                       OCCURS 256.
+           05  WS-SHR2                 USAGE BINARY-CHAR UNSIGNED
+                                       OCCURS 256.
+           05  WS-SHR3                 USAGE BINARY-CHAR UNSIGNED
+                                       OCCURS 256.
+           05  WS-SHR5                 USAGE BINARY-CHAR UNSIGNED
+                                       OCCURS 256.
+           05  WS-SHR6                 USAGE BINARY-CHAR UNSIGNED
+                                       OCCURS 256.
+           05  WS-SHR7                 USAGE BINARY-CHAR UNSIGNED
+                                       OCCURS 256.
+           05  WS-SHL1                 USAGE BINARY-CHAR UNSIGNED
+                                       OCCURS 256.
+           05  WS-SHL2                 USAGE BINARY-CHAR UNSIGNED
+                                       OCCURS 256.
+           05  WS-SHL3                 USAGE BINARY-CHAR UNSIGNED
+                                       OCCURS 256.
+           05  WS-SHL5                 USAGE BINARY-CHAR UNSIGNED
+                                       OCCURS 256.
+           05  WS-SHL6                 USAGE BINARY-CHAR UNSIGNED
+                                       OCCURS 256.
+           05  WS-SHL7                 USAGE BINARY-CHAR UNSIGNED
+                                       OCCURS 256.
 
       * 64 KB Byte-Wise XOR & AND Lookup Tables (Zero CBL_* Calls)
        01  WS-XOR-LUT.
@@ -136,14 +162,26 @@
        01  WS-TMP1                     USAGE BINARY-LONG UNSIGNED.
        01  WS-TMP2                     USAGE BINARY-LONG UNSIGNED.
        01  WS-VAL                      USAGE BINARY-LONG UNSIGNED.
-       01  WS-HI                       USAGE BINARY-LONG UNSIGNED.
-       01  WS-LO                       USAGE BINARY-LONG UNSIGNED.
-       01  WS-ROTR                     USAGE BINARY-LONG UNSIGNED.
-       01  WS-K-ROT                    USAGE BINARY-LONG UNSIGNED.
-       01  WS-B0                       USAGE BINARY-LONG UNSIGNED.
-       01  WS-B1                       USAGE BINARY-LONG UNSIGNED.
-       01  WS-B2                       USAGE BINARY-LONG UNSIGNED.
-       01  WS-B3                       USAGE BINARY-LONG UNSIGNED.
+       01  WS-V3                       USAGE BINARY-CHAR UNSIGNED.
+       01  WS-V2                       USAGE BINARY-CHAR UNSIGNED.
+       01  WS-V1                       USAGE BINARY-CHAR UNSIGNED.
+       01  WS-V0                       USAGE BINARY-CHAR UNSIGNED.
+       01  WS-R3                       USAGE BINARY-CHAR UNSIGNED.
+       01  WS-R2                       USAGE BINARY-CHAR UNSIGNED.
+       01  WS-R1                       USAGE BINARY-CHAR UNSIGNED.
+       01  WS-R0                       USAGE BINARY-CHAR UNSIGNED.
+       01  WS-P3                       USAGE BINARY-CHAR UNSIGNED.
+       01  WS-P2                       USAGE BINARY-CHAR UNSIGNED.
+       01  WS-P1                       USAGE BINARY-CHAR UNSIGNED.
+       01  WS-P0                       USAGE BINARY-CHAR UNSIGNED.
+       01  WS-Q3                       USAGE BINARY-CHAR UNSIGNED.
+       01  WS-Q2                       USAGE BINARY-CHAR UNSIGNED.
+       01  WS-Q1                       USAGE BINARY-CHAR UNSIGNED.
+       01  WS-Q0                       USAGE BINARY-CHAR UNSIGNED.
+       01  WS-U3                       USAGE BINARY-CHAR UNSIGNED.
+       01  WS-U2                       USAGE BINARY-CHAR UNSIGNED.
+       01  WS-U1                       USAGE BINARY-CHAR UNSIGNED.
+       01  WS-U0                       USAGE BINARY-CHAR UNSIGNED.
 
       * 4-Byte Overlay Registers for Pure-COBOL 32-Bit XOR / AND
        01  BW-A                        USAGE BINARY-LONG UNSIGNED.
@@ -180,6 +218,30 @@
            05  WS-HI-NIB               USAGE BINARY-LONG UNSIGNED.
            05  WS-LO-NIB               USAGE BINARY-LONG UNSIGNED.
            05  WS-DIFF-ACC             USAGE BINARY-LONG UNSIGNED.
+           05  WS-CEQ-D1               USAGE BINARY-LONG SIGNED.
+           05  WS-CEQ-D1-B REDEFINES WS-CEQ-D1.
+               10  WS-D1-B1            USAGE BINARY-CHAR UNSIGNED.
+               10  WS-D1-B2            USAGE BINARY-CHAR UNSIGNED.
+               10  WS-D1-B3            USAGE BINARY-CHAR UNSIGNED.
+               10  WS-D1-B4            USAGE BINARY-CHAR UNSIGNED.
+           05  WS-CEQ-D2               USAGE BINARY-LONG SIGNED.
+           05  WS-CEQ-D2-B REDEFINES WS-CEQ-D2.
+               10  WS-D2-B1            USAGE BINARY-CHAR UNSIGNED.
+               10  WS-D2-B2            USAGE BINARY-CHAR UNSIGNED.
+               10  WS-D2-B3            USAGE BINARY-CHAR UNSIGNED.
+               10  WS-D2-B4            USAGE BINARY-CHAR UNSIGNED.
+           05  WS-CEQ-A                USAGE BINARY-LONG SIGNED.
+           05  WS-CEQ-A-B REDEFINES WS-CEQ-A.
+               10  WS-CA-B1            USAGE BINARY-CHAR UNSIGNED.
+               10  WS-CA-B2            USAGE BINARY-CHAR UNSIGNED.
+               10  WS-CA-B3            USAGE BINARY-CHAR UNSIGNED.
+               10  WS-CA-B4            USAGE BINARY-CHAR UNSIGNED.
+           05  WS-CEQ-B                USAGE BINARY-LONG SIGNED.
+           05  WS-CEQ-B-B REDEFINES WS-CEQ-B.
+               10  WS-CB-B1            USAGE BINARY-CHAR UNSIGNED.
+               10  WS-CB-B2            USAGE BINARY-CHAR UNSIGNED.
+               10  WS-CB-B3            USAGE BINARY-CHAR UNSIGNED.
+               10  WS-CB-B4            USAGE BINARY-CHAR UNSIGNED.
            05  WS-TA                   USAGE BINARY-LONG UNSIGNED.
            05  WS-TB                   USAGE BINARY-LONG UNSIGNED.
            05  WS-BA                   USAGE BINARY-LONG UNSIGNED.
@@ -230,6 +292,11 @@
       * 1000: Pure-COBOL FIPS 180-4 SHA-256 Entry                      *
       *----------------------------------------------------------------*
        1000-EXEC-SHA256.
+           IF AC-MSG-LEN > 512
+               MOVE ALL "0" TO AC-DIGEST-HEX
+               MOVE 0 TO AC-CMP-EQUAL
+               EXIT PARAGRAPH
+           END-IF
            MOVE AC-MSG-LEN TO WS-IN-LEN
            PERFORM VARYING WS-I FROM 1 BY 1
                UNTIL WS-I > WS-IN-LEN
@@ -243,6 +310,11 @@
       * 2000: Pure-COBOL RFC 2104 HMAC-SHA256 Entry                    *
       *----------------------------------------------------------------*
        2000-EXEC-HMAC.
+           IF AC-MSG-LEN > 512 OR AC-KEY-LEN > 128
+               MOVE ALL "0" TO AC-DIGEST-HEX
+               MOVE 0 TO AC-CMP-EQUAL
+               EXIT PARAGRAPH
+           END-IF
            PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > 64
                MOVE 0 TO WS-K0(WS-I)
            END-PERFORM
@@ -270,13 +342,15 @@
            PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > 64
                MOVE WS-XOR-B(WS-K0(WS-I) + 1, 55) TO WS-IN-B(WS-I)
            END-PERFORM
+           MOVE 65 TO WS-IDX
            PERFORM VARYING WS-I FROM 1 BY 1
                UNTIL WS-I > AC-MSG-LEN
-               ADD 64 TO WS-I GIVING WS-IDX
                MOVE AC-MSG-BUF(WS-I:1) TO WS-BCH-A
                MOVE WS-BCH-A-U TO WS-IN-B(WS-IDX)
+               ADD 1 TO WS-IDX
            END-PERFORM
-           ADD 64 TO AC-MSG-LEN GIVING WS-IN-LEN
+           MOVE AC-MSG-LEN TO WS-IN-LEN
+           ADD 64 TO WS-IN-LEN
            PERFORM 4000-SHA256-CORE
 
            PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > 32
@@ -287,25 +361,49 @@
            PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > 64
                MOVE WS-XOR-B(WS-K0(WS-I) + 1, 93) TO WS-IN-B(WS-I)
            END-PERFORM
+           MOVE 65 TO WS-IDX
            PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > 32
-               ADD 64 TO WS-I GIVING WS-IDX
                MOVE WS-INNER(WS-I) TO WS-IN-B(WS-IDX)
+               ADD 1 TO WS-IDX
            END-PERFORM
            MOVE 96 TO WS-IN-LEN
            PERFORM 4000-SHA256-CORE
            PERFORM 5000-FORMAT-HEX.
 
       *----------------------------------------------------------------*
-      * 3000: Constant-Time 64-Byte Hex Comparison (Zero Early Exit)   *
+      * 3000: Zero-GMP Zero-LUT Constant-Time 64-Byte Compare          *
+      * Accumulates sign bytes of (a-b) and (b-a): 0 iff a==b, 255!=   *
       *----------------------------------------------------------------*
        3000-EXEC-CONST-EQ.
            MOVE 0 TO WS-DIFF-ACC
-           PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > 64
-               MOVE AC-DIGEST-HEX(WS-I:1) TO WS-BCH-A
-               MOVE AC-CMP-HEX(WS-I:1) TO WS-BCH-B
-               ADD WS-XOR-B(WS-BCH-A-U + 1, WS-BCH-B-U + 1)
-                   TO WS-DIFF-ACC
-           END-PERFORM
+           MOVE 0 TO WS-CEQ-A WS-CEQ-B
+           IF WS-IS-BE = 1
+               PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > 64
+                   MOVE AC-DIGEST-HEX(WS-I:1) TO WS-BCH-A
+                   MOVE AC-CMP-HEX(WS-I:1) TO WS-BCH-B
+                   MOVE WS-BCH-A-U TO WS-CA-B4
+                   MOVE WS-BCH-B-U TO WS-CB-B4
+                   MOVE WS-CEQ-A TO WS-CEQ-D1
+                   SUBTRACT WS-CEQ-B FROM WS-CEQ-D1
+                   MOVE WS-CEQ-B TO WS-CEQ-D2
+                   SUBTRACT WS-CEQ-A FROM WS-CEQ-D2
+                   ADD WS-D1-B1 TO WS-DIFF-ACC
+                   ADD WS-D2-B1 TO WS-DIFF-ACC
+               END-PERFORM
+           ELSE
+               PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > 64
+                   MOVE AC-DIGEST-HEX(WS-I:1) TO WS-BCH-A
+                   MOVE AC-CMP-HEX(WS-I:1) TO WS-BCH-B
+                   MOVE WS-BCH-A-U TO WS-CA-B1
+                   MOVE WS-BCH-B-U TO WS-CB-B1
+                   MOVE WS-CEQ-A TO WS-CEQ-D1
+                   SUBTRACT WS-CEQ-B FROM WS-CEQ-D1
+                   MOVE WS-CEQ-B TO WS-CEQ-D2
+                   SUBTRACT WS-CEQ-A FROM WS-CEQ-D2
+                   ADD WS-D1-B4 TO WS-DIFF-ACC
+                   ADD WS-D2-B4 TO WS-DIFF-ACC
+               END-PERFORM
+           END-IF
            IF WS-DIFF-ACC = 0
                MOVE 1 TO AC-CMP-EQUAL
            ELSE
@@ -317,7 +415,8 @@
       *----------------------------------------------------------------*
        4000-SHA256-CORE.
            MULTIPLY WS-IN-LEN BY 8 GIVING WS-BIT-LEN
-           ADD 1 TO WS-IN-LEN GIVING WS-IDX
+           MOVE WS-IN-LEN TO WS-IDX
+           ADD 1 TO WS-IDX
            MOVE 128 TO WS-IN-B(WS-IDX)
 
            DIVIDE WS-IN-LEN BY 64 GIVING WS-NUM-BLK REMAINDER WS-REM
@@ -328,19 +427,22 @@
            END-IF
            MULTIPLY WS-NUM-BLK BY 64 GIVING WS-PAD-LEN
 
-           ADD 2 TO WS-IN-LEN GIVING WS-I
-           SUBTRACT 8 FROM WS-PAD-LEN GIVING WS-IDX
+           MOVE WS-IN-LEN TO WS-I
+           ADD 2 TO WS-I
+           MOVE WS-PAD-LEN TO WS-IDX
+           SUBTRACT 8 FROM WS-IDX
            PERFORM UNTIL WS-I > WS-IDX
                MOVE 0 TO WS-IN-B(WS-I)
                ADD 1 TO WS-I
            END-PERFORM
 
       *    Append 64-bit big-endian bit length
+           MOVE WS-PAD-LEN TO WS-IDX
            PERFORM VARYING WS-I FROM 0 BY 1 UNTIL WS-I > 7
-               SUBTRACT WS-I FROM WS-PAD-LEN GIVING WS-IDX
                DIVIDE WS-BIT-LEN BY 256
                    GIVING WS-BIT-LEN REMAINDER WS-BIT-REM
                MOVE WS-BIT-REM TO WS-IN-B(WS-IDX)
+               SUBTRACT 1 FROM WS-IDX
            END-PERFORM
 
       *    Initial Hash Values H0..H7 (FIPS 180-4 Sec 5.3.3)
@@ -353,74 +455,59 @@
            MOVE 0528734635 TO WS-H(7)
            MOVE 1541459225 TO WS-H(8)
 
+           MOVE 0 TO WS-BLK-OFF
            PERFORM VARYING WS-J FROM 0 BY 1
                UNTIL WS-J >= WS-NUM-BLK
-               MULTIPLY WS-J BY 64 GIVING WS-BLK-OFF
                PERFORM 4100-COMPRESS-BLOCK
+               ADD 64 TO WS-BLK-OFF
            END-PERFORM
 
-      *    Extract 32 raw digest bytes from H(1..8)
+      *    Extract 32 raw digest bytes from H(1..8) (endian-safe)
+           MOVE 1 TO WS-IDX
            PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > 8
-               MOVE WS-H(WS-I) TO WS-VAL
-               MULTIPLY WS-I BY 4 GIVING WS-IDX
-               DIVIDE WS-VAL BY 256 GIVING WS-VAL REMAINDER WS-REM
-               MOVE WS-REM TO WS-OUT-B(WS-IDX)
-               SUBTRACT 1 FROM WS-IDX
-               DIVIDE WS-VAL BY 256 GIVING WS-VAL REMAINDER WS-REM
-               MOVE WS-REM TO WS-OUT-B(WS-IDX)
-               SUBTRACT 1 FROM WS-IDX
-               DIVIDE WS-VAL BY 256 GIVING WS-VAL REMAINDER WS-REM
-               MOVE WS-REM TO WS-OUT-B(WS-IDX)
-               SUBTRACT 1 FROM WS-IDX
-               MOVE WS-VAL TO WS-OUT-B(WS-IDX)
+               MOVE WS-H(WS-I) TO BW-A
+               IF WS-IS-BE = 1
+                   MOVE BW-AB1 TO WS-OUT-B(WS-IDX)
+                   MOVE BW-AB2 TO WS-OUT-B(WS-IDX + 1)
+                   MOVE BW-AB3 TO WS-OUT-B(WS-IDX + 2)
+                   MOVE BW-AB4 TO WS-OUT-B(WS-IDX + 3)
+               ELSE
+                   MOVE BW-AB4 TO WS-OUT-B(WS-IDX)
+                   MOVE BW-AB3 TO WS-OUT-B(WS-IDX + 1)
+                   MOVE BW-AB2 TO WS-OUT-B(WS-IDX + 2)
+                   MOVE BW-AB1 TO WS-OUT-B(WS-IDX + 3)
+               END-IF
+               ADD 4 TO WS-IDX
            END-PERFORM.
 
        4100-COMPRESS-BLOCK.
-      *    Load W(1..16) big-endian 32-bit words
+      *    Load W(1..16) big-endian 32-bit words (zero GMP)
+           MOVE WS-BLK-OFF TO WS-IDX
+           ADD 1 TO WS-IDX
            PERFORM VARYING WS-T FROM 1 BY 1 UNTIL WS-T > 16
-               SUBTRACT 1 FROM WS-T GIVING WS-IDX
-               MULTIPLY WS-IDX BY 4 GIVING WS-IDX
-               ADD WS-BLK-OFF TO WS-IDX
-               ADD 1 TO WS-IDX
-               MOVE WS-IN-B(WS-IDX) TO WS-B0
-               MULTIPLY WS-B0 BY 16777216 GIVING WS-B0
-               MOVE WS-IN-B(WS-IDX + 1) TO WS-B1
-               MULTIPLY WS-B1 BY 65536 GIVING WS-B1
-               MOVE WS-IN-B(WS-IDX + 2) TO WS-B2
-               MULTIPLY WS-B2 BY 256 GIVING WS-B2
-               MOVE WS-IN-B(WS-IDX + 3) TO WS-B3
-               ADD WS-B0 TO WS-B1
-               ADD WS-B2 TO WS-B1
-               ADD WS-B3 TO WS-B1
-               MOVE WS-B1 TO WS-W(WS-T)
+               IF WS-IS-BE = 1
+                   MOVE WS-IN-B(WS-IDX)     TO BW-RB1
+                   MOVE WS-IN-B(WS-IDX + 1) TO BW-RB2
+                   MOVE WS-IN-B(WS-IDX + 2) TO BW-RB3
+                   MOVE WS-IN-B(WS-IDX + 3) TO BW-RB4
+               ELSE
+                   MOVE WS-IN-B(WS-IDX)     TO BW-RB4
+                   MOVE WS-IN-B(WS-IDX + 1) TO BW-RB3
+                   MOVE WS-IN-B(WS-IDX + 2) TO BW-RB2
+                   MOVE WS-IN-B(WS-IDX + 3) TO BW-RB1
+               END-IF
+               MOVE BW-R TO WS-W(WS-T)
+               ADD 4 TO WS-IDX
            END-PERFORM
 
-      *    Message schedule expansion W(17..64)
+      *    Message schedule expansion W(17..64) (zero GMP)
            PERFORM VARYING WS-T FROM 17 BY 1 UNTIL WS-T > 64
-               MOVE WS-W(WS-T - 15) TO WS-VAL
-               MOVE 7 TO WS-K-ROT
-               PERFORM 8300-ROTR32
-               MOVE WS-ROTR TO BW-A
-               MOVE 18 TO WS-K-ROT
-               PERFORM 8300-ROTR32
-               MOVE WS-ROTR TO BW-B
-               PERFORM 8000-XOR32
-               MOVE BW-R TO BW-A
-               DIVIDE WS-VAL BY 8 GIVING BW-B
-               PERFORM 8000-XOR32
+               MOVE WS-W(WS-T - 15) TO BW-A
+               PERFORM 8400-SIGMA0-SCHED
                MOVE BW-R TO WS-S0
 
-               MOVE WS-W(WS-T - 2) TO WS-VAL
-               MOVE 17 TO WS-K-ROT
-               PERFORM 8300-ROTR32
-               MOVE WS-ROTR TO BW-A
-               MOVE 19 TO WS-K-ROT
-               PERFORM 8300-ROTR32
-               MOVE WS-ROTR TO BW-B
-               PERFORM 8000-XOR32
-               MOVE BW-R TO BW-A
-               DIVIDE WS-VAL BY 1024 GIVING BW-B
-               PERFORM 8000-XOR32
+               MOVE WS-W(WS-T - 2) TO BW-A
+               PERFORM 8410-SIGMA1-SCHED
                MOVE BW-R TO WS-S1
 
                MOVE WS-W(WS-T - 16) TO WS-TMP1
@@ -439,31 +526,20 @@
            MOVE WS-H(7) TO WS-G
            MOVE WS-H(8) TO WS-HV
 
-      *    64 Compression Rounds (100% Native 32-Bit + Byte LUT)
+      *    64 Compression Rounds (100% Native 32-Bit + L1 Byte LUTs)
            PERFORM VARYING WS-T FROM 1 BY 1 UNTIL WS-T > 64
-               MOVE WS-E TO WS-VAL
-               MOVE 6 TO WS-K-ROT
-               PERFORM 8300-ROTR32
-               MOVE WS-ROTR TO BW-A
-               MOVE 11 TO WS-K-ROT
-               PERFORM 8300-ROTR32
-               MOVE WS-ROTR TO BW-B
-               PERFORM 8000-XOR32
-               MOVE BW-R TO BW-A
-               MOVE 25 TO WS-K-ROT
-               PERFORM 8300-ROTR32
-               MOVE WS-ROTR TO BW-B
-               PERFORM 8000-XOR32
+               MOVE WS-E TO BW-A
+               PERFORM 8420-SIGMA1-ROUND
                MOVE BW-R TO WS-S1
 
-               MOVE WS-E TO BW-A
-               MOVE WS-F TO BW-B
-               PERFORM 8200-AND32
-               MOVE BW-R TO WS-TMP1
-               SUBTRACT WS-E FROM 4294967295 GIVING BW-A
+      *        Ch(e, f, g) = g XOR (e AND (f XOR g))
+               MOVE WS-F TO BW-A
                MOVE WS-G TO BW-B
+               PERFORM 8000-XOR32
+               MOVE WS-E TO BW-A
+               MOVE BW-R TO BW-B
                PERFORM 8200-AND32
-               MOVE WS-TMP1 TO BW-A
+               MOVE WS-G TO BW-A
                MOVE BW-R TO BW-B
                PERFORM 8000-XOR32
                MOVE BW-R TO WS-CH
@@ -474,36 +550,22 @@
                ADD WS-K(WS-T) TO WS-T1
                ADD WS-W(WS-T) TO WS-T1
 
-               MOVE WS-A TO WS-VAL
-               MOVE 2 TO WS-K-ROT
-               PERFORM 8300-ROTR32
-               MOVE WS-ROTR TO BW-A
-               MOVE 13 TO WS-K-ROT
-               PERFORM 8300-ROTR32
-               MOVE WS-ROTR TO BW-B
-               PERFORM 8000-XOR32
-               MOVE BW-R TO BW-A
-               MOVE 22 TO WS-K-ROT
-               PERFORM 8300-ROTR32
-               MOVE WS-ROTR TO BW-B
-               PERFORM 8000-XOR32
+               MOVE WS-A TO BW-A
+               PERFORM 8430-SIGMA0-ROUND
                MOVE BW-R TO WS-S0
 
+      *        Maj(a, b, c) = (a AND (b XOR c)) XOR (b AND c)
+               MOVE WS-B TO BW-A
+               MOVE WS-C TO BW-B
+               PERFORM 8000-XOR32
                MOVE WS-A TO BW-A
-               MOVE WS-B TO BW-B
+               MOVE BW-R TO BW-B
                PERFORM 8200-AND32
                MOVE BW-R TO WS-TMP1
-               MOVE WS-A TO BW-A
-               MOVE WS-C TO BW-B
-               PERFORM 8200-AND32
-               MOVE WS-TMP1 TO BW-A
-               MOVE BW-R TO BW-B
-               PERFORM 8000-XOR32
-               MOVE BW-R TO WS-TMP2
                MOVE WS-B TO BW-A
                MOVE WS-C TO BW-B
                PERFORM 8200-AND32
-               MOVE WS-TMP2 TO BW-A
+               MOVE WS-TMP1 TO BW-A
                MOVE BW-R TO BW-B
                PERFORM 8000-XOR32
                MOVE BW-R TO WS-MAJ
@@ -533,16 +595,11 @@
            ADD WS-HV TO WS-H(8).
 
        5000-FORMAT-HEX.
+           MOVE 1 TO WS-HEX-POS
            PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > 32
-               DIVIDE WS-OUT-B(WS-I) BY 16
-                   GIVING WS-HI-NIB REMAINDER WS-LO-NIB
-               SUBTRACT 1 FROM WS-I GIVING WS-HEX-POS
-               MULTIPLY WS-HEX-POS BY 2 GIVING WS-HEX-POS
-               ADD 1 TO WS-HEX-POS
-               MOVE WS-HEX-CHARS(WS-HI-NIB + 1:1)
-                   TO AC-DIGEST-HEX(WS-HEX-POS:1)
-               MOVE WS-HEX-CHARS(WS-LO-NIB + 1:1)
-                   TO AC-DIGEST-HEX(WS-HEX-POS + 1:1)
+               MOVE WS-HEX-BYTE(WS-OUT-B(WS-I) + 1)
+                   TO AC-DIGEST-HEX(WS-HEX-POS:2)
+               ADD 2 TO WS-HEX-POS
            END-PERFORM.
 
       *----------------------------------------------------------------*
@@ -560,18 +617,220 @@
            MOVE WS-AND-B(BW-AB3 + 1, BW-BB3 + 1) TO BW-RB3
            MOVE WS-AND-B(BW-AB4 + 1, BW-BB4 + 1) TO BW-RB4.
 
-       8300-ROTR32.
-           DIVIDE WS-VAL BY WS-POW2(WS-K-ROT + 1)
-               GIVING WS-HI REMAINDER WS-LO
-           SUBTRACT WS-K-ROT FROM 33 GIVING WS-IDX
-           MULTIPLY WS-LO BY WS-POW2(WS-IDX) GIVING WS-ROTR
-           ADD WS-HI TO WS-ROTR.
+       8390-UNPACK-BWA.
+           IF WS-IS-BE = 1
+               MOVE BW-AB1 TO WS-V3
+               MOVE BW-AB2 TO WS-V2
+               MOVE BW-AB3 TO WS-V1
+               MOVE BW-AB4 TO WS-V0
+           ELSE
+               MOVE BW-AB4 TO WS-V3
+               MOVE BW-AB3 TO WS-V2
+               MOVE BW-AB2 TO WS-V1
+               MOVE BW-AB1 TO WS-V0
+           END-IF.
+
+       8395-PACK-BWR.
+           IF WS-IS-BE = 1
+               MOVE WS-R3 TO BW-RB1
+               MOVE WS-R2 TO BW-RB2
+               MOVE WS-R1 TO BW-RB3
+               MOVE WS-R0 TO BW-RB4
+           ELSE
+               MOVE WS-R3 TO BW-RB4
+               MOVE WS-R2 TO BW-RB3
+               MOVE WS-R1 TO BW-RB2
+               MOVE WS-R0 TO BW-RB1
+           END-IF.
+
+      *    s0(x) = ROTR7(x) XOR ROTR18(x) XOR SHR3(x)
+       8400-SIGMA0-SCHED.
+           PERFORM 8390-UNPACK-BWA
+           MOVE WS-SHR7(WS-V3 + 1) TO WS-P3
+           ADD  WS-SHL1(WS-V0 + 1) TO WS-P3
+           MOVE WS-SHR7(WS-V2 + 1) TO WS-P2
+           ADD  WS-SHL1(WS-V3 + 1) TO WS-P2
+           MOVE WS-SHR7(WS-V1 + 1) TO WS-P1
+           ADD  WS-SHL1(WS-V2 + 1) TO WS-P1
+           MOVE WS-SHR7(WS-V0 + 1) TO WS-P0
+           ADD  WS-SHL1(WS-V1 + 1) TO WS-P0
+
+           MOVE WS-SHR2(WS-V1 + 1) TO WS-Q3
+           ADD  WS-SHL6(WS-V2 + 1) TO WS-Q3
+           MOVE WS-SHR2(WS-V0 + 1) TO WS-Q2
+           ADD  WS-SHL6(WS-V1 + 1) TO WS-Q2
+           MOVE WS-SHR2(WS-V3 + 1) TO WS-Q1
+           ADD  WS-SHL6(WS-V0 + 1) TO WS-Q1
+           MOVE WS-SHR2(WS-V2 + 1) TO WS-Q0
+           ADD  WS-SHL6(WS-V3 + 1) TO WS-Q0
+
+           MOVE WS-SHR3(WS-V3 + 1) TO WS-U3
+           MOVE WS-SHR3(WS-V2 + 1) TO WS-U2
+           ADD  WS-SHL5(WS-V3 + 1) TO WS-U2
+           MOVE WS-SHR3(WS-V1 + 1) TO WS-U1
+           ADD  WS-SHL5(WS-V2 + 1) TO WS-U1
+           MOVE WS-SHR3(WS-V0 + 1) TO WS-U0
+           ADD  WS-SHL5(WS-V1 + 1) TO WS-U0
+
+           MOVE WS-XOR-B(WS-P3 + 1, WS-Q3 + 1) TO WS-R3
+           MOVE WS-XOR-B(WS-R3 + 1, WS-U3 + 1) TO WS-R3
+           MOVE WS-XOR-B(WS-P2 + 1, WS-Q2 + 1) TO WS-R2
+           MOVE WS-XOR-B(WS-R2 + 1, WS-U2 + 1) TO WS-R2
+           MOVE WS-XOR-B(WS-P1 + 1, WS-Q1 + 1) TO WS-R1
+           MOVE WS-XOR-B(WS-R1 + 1, WS-U1 + 1) TO WS-R1
+           MOVE WS-XOR-B(WS-P0 + 1, WS-Q0 + 1) TO WS-R0
+           MOVE WS-XOR-B(WS-R0 + 1, WS-U0 + 1) TO WS-R0
+           PERFORM 8395-PACK-BWR.
+
+      *    s1(x) = ROTR17(x) XOR ROTR19(x) XOR SHR10(x)
+       8410-SIGMA1-SCHED.
+           PERFORM 8390-UNPACK-BWA
+           MOVE WS-SHR1(WS-V1 + 1) TO WS-P3
+           ADD  WS-SHL7(WS-V2 + 1) TO WS-P3
+           MOVE WS-SHR1(WS-V0 + 1) TO WS-P2
+           ADD  WS-SHL7(WS-V1 + 1) TO WS-P2
+           MOVE WS-SHR1(WS-V3 + 1) TO WS-P1
+           ADD  WS-SHL7(WS-V0 + 1) TO WS-P1
+           MOVE WS-SHR1(WS-V2 + 1) TO WS-P0
+           ADD  WS-SHL7(WS-V3 + 1) TO WS-P0
+
+           MOVE WS-SHR3(WS-V1 + 1) TO WS-Q3
+           ADD  WS-SHL5(WS-V2 + 1) TO WS-Q3
+           MOVE WS-SHR3(WS-V0 + 1) TO WS-Q2
+           ADD  WS-SHL5(WS-V1 + 1) TO WS-Q2
+           MOVE WS-SHR3(WS-V3 + 1) TO WS-Q1
+           ADD  WS-SHL5(WS-V0 + 1) TO WS-Q1
+           MOVE WS-SHR3(WS-V2 + 1) TO WS-Q0
+           ADD  WS-SHL5(WS-V3 + 1) TO WS-Q0
+
+           MOVE 0                  TO WS-U3
+           MOVE WS-SHR2(WS-V3 + 1) TO WS-U2
+           MOVE WS-SHR2(WS-V2 + 1) TO WS-U1
+           ADD  WS-SHL6(WS-V3 + 1) TO WS-U1
+           MOVE WS-SHR2(WS-V1 + 1) TO WS-U0
+           ADD  WS-SHL6(WS-V2 + 1) TO WS-U0
+
+           MOVE WS-XOR-B(WS-P3 + 1, WS-Q3 + 1) TO WS-R3
+           MOVE WS-XOR-B(WS-P2 + 1, WS-Q2 + 1) TO WS-R2
+           MOVE WS-XOR-B(WS-R2 + 1, WS-U2 + 1) TO WS-R2
+           MOVE WS-XOR-B(WS-P1 + 1, WS-Q1 + 1) TO WS-R1
+           MOVE WS-XOR-B(WS-R1 + 1, WS-U1 + 1) TO WS-R1
+           MOVE WS-XOR-B(WS-P0 + 1, WS-Q0 + 1) TO WS-R0
+           MOVE WS-XOR-B(WS-R0 + 1, WS-U0 + 1) TO WS-R0
+           PERFORM 8395-PACK-BWR.
+
+      *    S1(e) = ROTR6(e) XOR ROTR11(e) XOR ROTR25(e)
+       8420-SIGMA1-ROUND.
+           PERFORM 8390-UNPACK-BWA
+           MOVE WS-SHR6(WS-V3 + 1) TO WS-P3
+           ADD  WS-SHL2(WS-V0 + 1) TO WS-P3
+           MOVE WS-SHR6(WS-V2 + 1) TO WS-P2
+           ADD  WS-SHL2(WS-V3 + 1) TO WS-P2
+           MOVE WS-SHR6(WS-V1 + 1) TO WS-P1
+           ADD  WS-SHL2(WS-V2 + 1) TO WS-P1
+           MOVE WS-SHR6(WS-V0 + 1) TO WS-P0
+           ADD  WS-SHL2(WS-V1 + 1) TO WS-P0
+
+           MOVE WS-SHR3(WS-V0 + 1) TO WS-Q3
+           ADD  WS-SHL5(WS-V1 + 1) TO WS-Q3
+           MOVE WS-SHR3(WS-V3 + 1) TO WS-Q2
+           ADD  WS-SHL5(WS-V0 + 1) TO WS-Q2
+           MOVE WS-SHR3(WS-V2 + 1) TO WS-Q1
+           ADD  WS-SHL5(WS-V3 + 1) TO WS-Q1
+           MOVE WS-SHR3(WS-V1 + 1) TO WS-Q0
+           ADD  WS-SHL5(WS-V2 + 1) TO WS-Q0
+
+           MOVE WS-SHR1(WS-V2 + 1) TO WS-U3
+           ADD  WS-SHL7(WS-V3 + 1) TO WS-U3
+           MOVE WS-SHR1(WS-V1 + 1) TO WS-U2
+           ADD  WS-SHL7(WS-V2 + 1) TO WS-U2
+           MOVE WS-SHR1(WS-V0 + 1) TO WS-U1
+           ADD  WS-SHL7(WS-V1 + 1) TO WS-U1
+           MOVE WS-SHR1(WS-V3 + 1) TO WS-U0
+           ADD  WS-SHL7(WS-V0 + 1) TO WS-U0
+
+           MOVE WS-XOR-B(WS-P3 + 1, WS-Q3 + 1) TO WS-R3
+           MOVE WS-XOR-B(WS-R3 + 1, WS-U3 + 1) TO WS-R3
+           MOVE WS-XOR-B(WS-P2 + 1, WS-Q2 + 1) TO WS-R2
+           MOVE WS-XOR-B(WS-R2 + 1, WS-U2 + 1) TO WS-R2
+           MOVE WS-XOR-B(WS-P1 + 1, WS-Q1 + 1) TO WS-R1
+           MOVE WS-XOR-B(WS-R1 + 1, WS-U1 + 1) TO WS-R1
+           MOVE WS-XOR-B(WS-P0 + 1, WS-Q0 + 1) TO WS-R0
+           MOVE WS-XOR-B(WS-R0 + 1, WS-U0 + 1) TO WS-R0
+           PERFORM 8395-PACK-BWR.
+
+      *    S0(a) = ROTR2(a) XOR ROTR13(a) XOR ROTR22(a)
+       8430-SIGMA0-ROUND.
+           PERFORM 8390-UNPACK-BWA
+           MOVE WS-SHR2(WS-V3 + 1) TO WS-P3
+           ADD  WS-SHL6(WS-V0 + 1) TO WS-P3
+           MOVE WS-SHR2(WS-V2 + 1) TO WS-P2
+           ADD  WS-SHL6(WS-V3 + 1) TO WS-P2
+           MOVE WS-SHR2(WS-V1 + 1) TO WS-P1
+           ADD  WS-SHL6(WS-V2 + 1) TO WS-P1
+           MOVE WS-SHR2(WS-V0 + 1) TO WS-P0
+           ADD  WS-SHL6(WS-V1 + 1) TO WS-P0
+
+           MOVE WS-SHR5(WS-V0 + 1) TO WS-Q3
+           ADD  WS-SHL3(WS-V1 + 1) TO WS-Q3
+           MOVE WS-SHR5(WS-V3 + 1) TO WS-Q2
+           ADD  WS-SHL3(WS-V0 + 1) TO WS-Q2
+           MOVE WS-SHR5(WS-V2 + 1) TO WS-Q1
+           ADD  WS-SHL3(WS-V3 + 1) TO WS-Q1
+           MOVE WS-SHR5(WS-V1 + 1) TO WS-Q0
+           ADD  WS-SHL3(WS-V2 + 1) TO WS-Q0
+
+           MOVE WS-SHR6(WS-V1 + 1) TO WS-U3
+           ADD  WS-SHL2(WS-V2 + 1) TO WS-U3
+           MOVE WS-SHR6(WS-V0 + 1) TO WS-U2
+           ADD  WS-SHL2(WS-V1 + 1) TO WS-U2
+           MOVE WS-SHR6(WS-V3 + 1) TO WS-U1
+           ADD  WS-SHL2(WS-V0 + 1) TO WS-U1
+           MOVE WS-SHR6(WS-V2 + 1) TO WS-U0
+           ADD  WS-SHL2(WS-V3 + 1) TO WS-U0
+
+           MOVE WS-XOR-B(WS-P3 + 1, WS-Q3 + 1) TO WS-R3
+           MOVE WS-XOR-B(WS-R3 + 1, WS-U3 + 1) TO WS-R3
+           MOVE WS-XOR-B(WS-P2 + 1, WS-Q2 + 1) TO WS-R2
+           MOVE WS-XOR-B(WS-R2 + 1, WS-U2 + 1) TO WS-R2
+           MOVE WS-XOR-B(WS-P1 + 1, WS-Q1 + 1) TO WS-R1
+           MOVE WS-XOR-B(WS-R1 + 1, WS-U1 + 1) TO WS-R1
+           MOVE WS-XOR-B(WS-P0 + 1, WS-Q0 + 1) TO WS-R0
+           MOVE WS-XOR-B(WS-R0 + 1, WS-U0 + 1) TO WS-R0
+           PERFORM 8395-PACK-BWR.
 
        9000-INIT-TABLES.
-           MOVE 1 TO WS-VAL
-           PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > 32
-               MOVE WS-VAL TO WS-POW2(WS-I)
-               MULTIPLY WS-VAL BY 2 GIVING WS-VAL
+           MOVE 16909060 TO BW-A
+           IF BW-AB1 = 1
+               MOVE 1 TO WS-IS-BE
+           ELSE
+               MOVE 0 TO WS-IS-BE
+           END-IF
+
+           PERFORM VARYING WS-I FROM 0 BY 1 UNTIL WS-I > 255
+               DIVIDE WS-I BY 16  GIVING WS-HI-NIB REMAINDER WS-LO-NIB
+               MOVE WS-HEX-CHARS(WS-HI-NIB + 1:1)
+                   TO WS-HEX-BYTE(WS-I + 1)(1:1)
+               MOVE WS-HEX-CHARS(WS-LO-NIB + 1:1)
+                   TO WS-HEX-BYTE(WS-I + 1)(2:1)
+               DIVIDE WS-I BY 2   GIVING WS-TA REMAINDER WS-REM
+               MOVE WS-TA TO WS-SHR1(WS-I + 1)
+               MULTIPLY WS-REM BY 128 GIVING WS-SHL7(WS-I + 1)
+               DIVIDE WS-I BY 4   GIVING WS-TA REMAINDER WS-REM
+               MOVE WS-TA TO WS-SHR2(WS-I + 1)
+               MULTIPLY WS-REM BY 64  GIVING WS-SHL6(WS-I + 1)
+               DIVIDE WS-I BY 8   GIVING WS-TA REMAINDER WS-REM
+               MOVE WS-TA TO WS-SHR3(WS-I + 1)
+               MULTIPLY WS-REM BY 32  GIVING WS-SHL5(WS-I + 1)
+               DIVIDE WS-I BY 32  GIVING WS-TA REMAINDER WS-REM
+               MOVE WS-TA TO WS-SHR5(WS-I + 1)
+               MULTIPLY WS-REM BY 8   GIVING WS-SHL3(WS-I + 1)
+               DIVIDE WS-I BY 64  GIVING WS-TA REMAINDER WS-REM
+               MOVE WS-TA TO WS-SHR6(WS-I + 1)
+               MULTIPLY WS-REM BY 4   GIVING WS-SHL2(WS-I + 1)
+               DIVIDE WS-I BY 128 GIVING WS-TA REMAINDER WS-REM
+               MOVE WS-TA TO WS-SHR7(WS-I + 1)
+               MULTIPLY WS-REM BY 2   GIVING WS-SHL1(WS-I + 1)
            END-PERFORM
 
            PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > 64

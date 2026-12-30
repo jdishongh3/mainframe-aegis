@@ -52,6 +52,11 @@
            05  WS-SAVED-EBC            PIC X(256).
            05  WS-PRINTABLE-95         PIC X(95).
            05  WS-ACCT-NUM             PIC 9(04).
+           05  WS-CK-HDR               PIC X(256).
+           05  WS-CK-NON               PIC X(256).
+           05  WS-CK-VEL               PIC X(256).
+           05  WS-SAVE-KEY-LEN         PIC 9(04) COMP-5.
+           05  WS-REG-OK               PIC 9(01).
 
       * Benchmark timing via FUNCTION CURRENT-DATE (centiseconds)
        01  WS-TIME-START.
@@ -89,6 +94,7 @@
            PERFORM 3000-TEST-IBAN-MOD97
            PERFORM 4000-TEST-EBCDIC-CP037
            PERFORM 5000-TEST-MAINFRAME-CHAOS
+           PERFORM 5500-TEST-HARDENING-REGR
            PERFORM 6000-RUN-BENCHMARK
 
            DISPLAY "=================================================="
@@ -465,6 +471,532 @@
            END-IF.
 
       *----------------------------------------------------------------*
+      * 5500: Pass-1 Hardening Regression Tests (F-01..F-18)           *
+      *----------------------------------------------------------------*
+       5500-TEST-HARDENING-REGR.
+      *    R01 (F-12): HMAC-SHA256 with >64B key (80 x 'K')
+           MOVE "HMAC" TO AC-MODE
+           MOVE 80 TO AC-KEY-LEN
+           MOVE SPACES TO AC-KEY-BUF
+           MOVE ALL "K" TO AC-KEY-BUF(1:80)
+           MOVE 54 TO AC-MSG-LEN
+           MOVE SPACES TO AC-MSG-BUF
+           STRING "Test Using Larger Than Block-Size Key"
+                  " - Hash Key First"
+               DELIMITED BY SIZE INTO AC-MSG-BUF(1:54)
+           END-STRING
+           CALL "AEGIS-SHA256" USING AEGIS-CRYPTO-BLK
+           STRING "C82AAF665BB0988F726D8562EA35A2CD"
+                  "CF8BF4080D7FD41EFB28B62CE9509101"
+               DELIMITED BY SIZE INTO WS-EXPECTED-HEX
+           END-STRING
+           IF AC-DIGEST-HEX = WS-EXPECTED-HEX
+               ADD 1 TO WS-PASS-CNT
+               DISPLAY " [PASS] R01 Long-Key (>64B) HMAC-SHA256 Vector"
+           ELSE
+               ADD 1 TO WS-FAIL-CNT
+               DISPLAY " [FAIL] R01 Long-Key HMAC=" AC-DIGEST-HEX
+           END-IF
+
+      *    R02 (F-10): Illegal ISO 13616 check digits 00/01/99 (mod97=1)
+           MOVE 1 TO WS-REG-OK
+           MOVE "DE99370400440532013014            " TO WS-IBAN-IN
+           CALL "AEGIS-IBAN" USING WS-IBAN-BLK
+           IF WS-IBAN-VALID NOT = 0 MOVE 0 TO WS-REG-OK END-IF
+           MOVE "DE00370400440532013050            " TO WS-IBAN-IN
+           CALL "AEGIS-IBAN" USING WS-IBAN-BLK
+           IF WS-IBAN-VALID NOT = 0 MOVE 0 TO WS-REG-OK END-IF
+           MOVE "DE01370400440532013032            " TO WS-IBAN-IN
+           CALL "AEGIS-IBAN" USING WS-IBAN-BLK
+           IF WS-IBAN-VALID NOT = 0 MOVE 0 TO WS-REG-OK END-IF
+           MOVE SPACES TO WS-IBAN-IN
+           CALL "AEGIS-IBAN" USING WS-IBAN-BLK
+           IF WS-IBAN-VALID NOT = 0 MOVE 0 TO WS-REG-OK END-IF
+           IF WS-REG-OK = 1
+               ADD 1 TO WS-PASS-CNT
+               DISPLAY " [PASS] R02 ISO 13616 Illegal CD (00/01/99)"
+           ELSE
+               ADD 1 TO WS-FAIL-CNT
+               DISPLAY " [FAIL] R02 Illegal IBAN check digit accepted"
+           END-IF
+
+      *    R03 (F-01): COMP-3 silent truncation overflow velocity attack
+           MOVE "INIT" TO WS-CMD
+           CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                     AEGIS-WIRE-FRAME
+                                     AEGIS-RECEIPT-FRAME
+                                     WS-STATS-BLK
+           MOVE 1 TO WS-SEQ
+           PERFORM 8000-BUILD-CLEAN-FRAME
+           MOVE 24000.00 TO WF-DEBIT-AMT WF-CREDIT-AMT
+           PERFORM 8100-SIGN-WIRE-FRAME
+           MOVE "POST" TO WS-CMD
+           CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                     AEGIS-WIRE-FRAME
+                                     AEGIS-RECEIPT-FRAME
+                                     WS-STATS-BLK
+           MOVE 2 TO WS-SEQ
+           PERFORM 8000-BUILD-CLEAN-FRAME
+           MOVE 9999999976001.00 TO WF-DEBIT-AMT WF-CREDIT-AMT
+           PERFORM 8100-SIGN-WIRE-FRAME
+           MOVE "POST" TO WS-CMD
+           CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                     AEGIS-WIRE-FRAME
+                                     AEGIS-RECEIPT-FRAME
+                                     WS-STATS-BLK
+           IF RC-STATUS = "REJECTED" AND RC-REASON-CODE = "E_VELOC "
+               AND WS-ST-TOTAL-DR = 24000.00
+               ADD 1 TO WS-PASS-CNT
+               DISPLAY " [PASS] R03 COMP-3 Truncation Overflow Blocked"
+           ELSE
+               ADD 1 TO WS-FAIL-CNT
+               DISPLAY " [FAIL] R03 COMP-3 overflow: " RC-STATUS
+                       RC-REASON-CODE
+           END-IF
+
+      *    R04 (F-04/F-11): Gate 6 plane/tier/trim/4-eyes/Memory-plane
+           MOVE 1 TO WS-REG-OK
+           MOVE 2 TO WS-SEQ
+           PERFORM 8000-BUILD-CLEAN-FRAME
+           MOVE "   NONE " TO WF-APPROVER
+           PERFORM 8100-SIGN-WIRE-FRAME
+           MOVE "POST" TO WS-CMD
+           CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                     AEGIS-WIRE-FRAME
+                                     AEGIS-RECEIPT-FRAME
+                                     WS-STATS-BLK
+           IF RC-REASON-CODE NOT = "E_TIER3 "
+               MOVE 0 TO WS-REG-OK
+           END-IF
+
+           PERFORM 8000-BUILD-CLEAN-FRAME
+           MOVE "CISO_JWD    " TO WF-ACTOR-ID
+           MOVE "CISO_JWD" TO WF-APPROVER
+           PERFORM 8100-SIGN-WIRE-FRAME
+           MOVE "POST" TO WS-CMD
+           CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                     AEGIS-WIRE-FRAME
+                                     AEGIS-RECEIPT-FRAME
+                                     WS-STATS-BLK
+           IF RC-REASON-CODE NOT = "E_TIER3 "
+               MOVE 0 TO WS-REG-OK
+           END-IF
+
+           PERFORM 8000-BUILD-CLEAN-FRAME
+           MOVE "x" TO WF-PLANE
+           MOVE 2 TO WF-TIER
+           MOVE "NONE    " TO WF-APPROVER
+           PERFORM 8100-SIGN-WIRE-FRAME
+           MOVE "POST" TO WS-CMD
+           CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                     AEGIS-WIRE-FRAME
+                                     AEGIS-RECEIPT-FRAME
+                                     WS-STATS-BLK
+           IF RC-REASON-CODE NOT = "E_TIER3 "
+               MOVE 0 TO WS-REG-OK
+           END-IF
+
+           PERFORM 8000-BUILD-CLEAN-FRAME
+           MOVE "M" TO WF-PLANE
+           MOVE 2 TO WF-TIER
+           MOVE "NONE    " TO WF-APPROVER
+           PERFORM 8100-SIGN-WIRE-FRAME
+           MOVE "POST" TO WS-CMD
+           CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                     AEGIS-WIRE-FRAME
+                                     AEGIS-RECEIPT-FRAME
+                                     WS-STATS-BLK
+           IF RC-REASON-CODE NOT = "E_TIER3 "
+               MOVE 0 TO WS-REG-OK
+           END-IF
+
+           PERFORM 8000-BUILD-CLEAN-FRAME
+           MOVE 4 TO WF-TIER
+           MOVE "NONE    " TO WF-APPROVER
+           PERFORM 8100-SIGN-WIRE-FRAME
+           MOVE "POST" TO WS-CMD
+           CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                     AEGIS-WIRE-FRAME
+                                     AEGIS-RECEIPT-FRAME
+                                     WS-STATS-BLK
+           IF RC-REASON-CODE NOT = "E_TIER3 "
+               MOVE 0 TO WS-REG-OK
+           END-IF
+
+           IF WS-REG-OK = 1
+               ADD 1 TO WS-PASS-CNT
+               DISPLAY " [PASS] R04 Gate 6 Plane/Tier/4-Eyes/Mem Hard"
+           ELSE
+               ADD 1 TO WS-FAIL-CNT
+               DISPLAY " [FAIL] R04 Gate 6 bypass occurred"
+           END-IF
+
+      *    R05 (F-06/F-03): Nonce CR sanitization & blank nonce reject
+           MOVE 2 TO WS-SEQ
+           PERFORM 8000-BUILD-CLEAN-FRAME
+           MOVE FUNCTION CHAR(14) TO WF-NONCE(4:1)
+           PERFORM 8100-SIGN-WIRE-FRAME
+           MOVE "POST" TO WS-CMD
+           CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                     AEGIS-WIRE-FRAME
+                                     AEGIS-RECEIPT-FRAME
+                                     WS-STATS-BLK
+           MOVE 1 TO WS-REG-OK
+           IF RC-REASON-CODE NOT = "E_EBCDIC"
+               OR RC-NONCE NOT = "E-EBCDIC-NONCE  "
+               MOVE 0 TO WS-REG-OK
+           END-IF
+           PERFORM 8000-BUILD-CLEAN-FRAME
+           MOVE SPACES TO WF-NONCE
+           PERFORM 8100-SIGN-WIRE-FRAME
+           MOVE "POST" TO WS-CMD
+           CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                     AEGIS-WIRE-FRAME
+                                     AEGIS-RECEIPT-FRAME
+                                     WS-STATS-BLK
+           IF RC-REASON-CODE NOT = "E_REPLAY"
+               MOVE 0 TO WS-REG-OK
+           END-IF
+           IF WS-REG-OK = 1
+               ADD 1 TO WS-PASS-CNT
+               DISPLAY " [PASS] R05 Tainted Nonce Sanitized & Blank Blk"
+           ELSE
+               ADD 1 TO WS-FAIL-CNT
+               DISPLAY " [FAIL] R05 Nonce sanitization/blank failed"
+           END-IF
+
+      *    R06 (F-07/F-17): Buffer bounds, zero-key & unknown CMD fail
+           MOVE 1 TO WS-REG-OK
+           MOVE "SHA " TO AC-MODE
+           MOVE 600 TO AC-MSG-LEN
+           CALL "AEGIS-SHA256" USING AEGIS-CRYPTO-BLK
+           IF AC-DIGEST-HEX NOT = ALL "0"
+               MOVE 0 TO WS-REG-OK
+           END-IF
+           MOVE "SCAN" TO WS-EB-MODE
+           MOVE 300 TO WS-EB-LEN
+           CALL "AEGIS-EBCDIC" USING WS-EBCDIC-BLK
+           IF WS-EB-CLEAN NOT = 0
+               MOVE 0 TO WS-REG-OK
+           END-IF
+           MOVE WS-WIRE-KEY-LEN TO WS-SAVE-KEY-LEN
+           MOVE 0 TO WS-WIRE-KEY-LEN
+           MOVE "POST" TO WS-CMD
+           CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                     AEGIS-WIRE-FRAME
+                                     AEGIS-RECEIPT-FRAME
+                                     WS-STATS-BLK
+           MOVE WS-SAVE-KEY-LEN TO WS-WIRE-KEY-LEN
+           IF RC-STATUS NOT = "REJECTED"
+               OR RC-REASON-CODE NOT = "E_KEY   "
+               MOVE 0 TO WS-REG-OK
+           END-IF
+           MOVE "POSTED  " TO RC-STATUS
+           MOVE "NOOP" TO WS-CMD
+           CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                     AEGIS-WIRE-FRAME
+                                     AEGIS-RECEIPT-FRAME
+                                     WS-STATS-BLK
+           IF RC-STATUS NOT = "REJECTED"
+               OR RC-REASON-CODE NOT = "E_CMD   "
+               MOVE 0 TO WS-REG-OK
+           END-IF
+           IF WS-REG-OK = 1
+               ADD 1 TO WS-PASS-CNT
+               DISPLAY " [PASS] R06 Bounds, Zero-Key & Unknown CMD Safe"
+           ELSE
+               ADD 1 TO WS-FAIL-CNT
+               DISPLAY " [FAIL] R06 Bounds/Key/CMD guard failed"
+           END-IF
+
+      *    R07 (F-02): Velocity table fail-closed at 257th account
+           MOVE "INIT" TO WS-CMD
+           CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                     AEGIS-WIRE-FRAME
+                                     AEGIS-RECEIPT-FRAME
+                                     WS-STATS-BLK
+           PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > 257
+               MOVE WS-I TO WS-SEQ
+               PERFORM 8000-BUILD-CLEAN-FRAME
+               MOVE WS-I TO WS-ACCT-NUM
+               STRING "GLACCT00" WS-ACCT-NUM
+                   DELIMITED BY SIZE INTO WF-DEBIT-ACCT
+               END-STRING
+               MOVE 0.01 TO WF-DEBIT-AMT WF-CREDIT-AMT
+               PERFORM 8100-SIGN-WIRE-FRAME
+               MOVE "POST" TO WS-CMD
+               CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                         AEGIS-WIRE-FRAME
+                                         AEGIS-RECEIPT-FRAME
+                                         WS-STATS-BLK
+           END-PERFORM
+           IF RC-STATUS = "REJECTED" AND RC-REASON-CODE = "E_VELOC "
+               AND WS-ST-POSTED = 256
+               ADD 1 TO WS-PASS-CNT
+               DISPLAY " [PASS] R07 Velocity Table Fails Closed @257"
+           ELSE
+               ADD 1 TO WS-FAIL-CNT
+               DISPLAY " [FAIL] R07 Velocity cap @257: " RC-REASON-CODE
+                       " POSTED=" WS-ST-POSTED
+           END-IF
+
+      *    R08 (F-03): Nonce table fail-closed at 2049th posted frame
+           MOVE "INIT" TO WS-CMD
+           CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                     AEGIS-WIRE-FRAME
+                                     AEGIS-RECEIPT-FRAME
+                                     WS-STATS-BLK
+           PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > 2049
+               MOVE WS-I TO WS-SEQ
+               PERFORM 8000-BUILD-CLEAN-FRAME
+               COMPUTE WS-ACCT-NUM = FUNCTION MOD(WS-I, 200) + 1
+               STRING "GL100000" WS-ACCT-NUM
+                   DELIMITED BY SIZE INTO WF-DEBIT-ACCT
+               END-STRING
+               MOVE 0.01 TO WF-DEBIT-AMT WF-CREDIT-AMT
+               PERFORM 8100-SIGN-WIRE-FRAME
+               MOVE "POST" TO WS-CMD
+               CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                         AEGIS-WIRE-FRAME
+                                         AEGIS-RECEIPT-FRAME
+                                         WS-STATS-BLK
+           END-PERFORM
+           IF RC-STATUS = "REJECTED" AND RC-REASON-CODE = "E_REPLAY"
+               AND WS-ST-POSTED = 2048
+               ADD 1 TO WS-PASS-CNT
+               DISPLAY " [PASS] R08 Nonce Table Fails Closed @2049"
+           ELSE
+               ADD 1 TO WS-FAIL-CNT
+               DISPLAY " [FAIL] R08 Nonce cap @2049: " RC-REASON-CODE
+                       " POSTED=" WS-ST-POSTED
+           END-IF
+
+      *    R09 (F-15): HMAC Checkpoint Save/Reload/Replay/Tamper Guard
+           MOVE 1 TO WS-REG-OK
+           MOVE "INIT" TO WS-CMD
+           CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                     AEGIS-WIRE-FRAME
+                                     AEGIS-RECEIPT-FRAME
+                                     WS-STATS-BLK
+           MOVE 1 TO WS-SEQ
+           PERFORM 8000-BUILD-CLEAN-FRAME
+           MOVE 24000.00 TO WF-DEBIT-AMT WF-CREDIT-AMT
+           PERFORM 8100-SIGN-WIRE-FRAME
+           MOVE "POST" TO WS-CMD
+           CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                     AEGIS-WIRE-FRAME
+                                     AEGIS-RECEIPT-FRAME
+                                     WS-STATS-BLK
+           MOVE "SHDR" TO WS-CMD
+           CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                     AEGIS-WIRE-FRAME
+                                     AEGIS-RECEIPT-FRAME
+                                     WS-STATS-BLK
+           MOVE AEGIS-WIRE-FRAME TO WS-CK-HDR
+           MOVE "SNON" TO WS-CMD
+           CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                     AEGIS-WIRE-FRAME
+                                     AEGIS-RECEIPT-FRAME
+                                     WS-STATS-BLK
+           MOVE AEGIS-WIRE-FRAME TO WS-CK-NON
+           MOVE "SVEL" TO WS-CMD
+           CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                     AEGIS-WIRE-FRAME
+                                     AEGIS-RECEIPT-FRAME
+                                     WS-STATS-BLK
+           MOVE AEGIS-WIRE-FRAME TO WS-CK-VEL
+      *    Reset ledger & restore from signed checkpoint
+           MOVE "INIT" TO WS-CMD
+           CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                     AEGIS-WIRE-FRAME
+                                     AEGIS-RECEIPT-FRAME
+                                     WS-STATS-BLK
+           MOVE WS-CK-HDR TO AEGIS-WIRE-FRAME
+           MOVE "LOAD" TO WS-CMD
+           CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                     AEGIS-WIRE-FRAME
+                                     AEGIS-RECEIPT-FRAME
+                                     WS-STATS-BLK
+           IF RC-STATUS NOT = "OK_CKPT " MOVE 0 TO WS-REG-OK END-IF
+           MOVE WS-CK-NON TO AEGIS-WIRE-FRAME
+           MOVE "LOAD" TO WS-CMD
+           CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                     AEGIS-WIRE-FRAME
+                                     AEGIS-RECEIPT-FRAME
+                                     WS-STATS-BLK
+           IF RC-STATUS NOT = "OK_CKPT " MOVE 0 TO WS-REG-OK END-IF
+           MOVE WS-CK-VEL TO AEGIS-WIRE-FRAME
+           MOVE "LOAD" TO WS-CMD
+           CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                     AEGIS-WIRE-FRAME
+                                     AEGIS-RECEIPT-FRAME
+                                     WS-STATS-BLK
+           IF RC-STATUS NOT = "OK_CKPT " MOVE 0 TO WS-REG-OK END-IF
+           MOVE "LFIN" TO WS-CMD
+           CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                     AEGIS-WIRE-FRAME
+                                     AEGIS-RECEIPT-FRAME
+                                     WS-STATS-BLK
+           IF RC-STATUS NOT = "OK_CKPT "
+               OR WS-ST-TOTAL-DR NOT = 24000.00
+               MOVE 0 TO WS-REG-OK
+           END-IF
+      *    Verify cross-restart nonce replay is blocked
+           MOVE 2 TO WS-SEQ
+           PERFORM 8000-BUILD-CLEAN-FRAME
+           MOVE "NONCE-00000001  " TO WF-NONCE
+           MOVE 100.00 TO WF-DEBIT-AMT WF-CREDIT-AMT
+           PERFORM 8100-SIGN-WIRE-FRAME
+           MOVE "POST" TO WS-CMD
+           CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                     AEGIS-WIRE-FRAME
+                                     AEGIS-RECEIPT-FRAME
+                                     WS-STATS-BLK
+           IF RC-REASON-CODE NOT = "E_REPLAY"
+               MOVE 0 TO WS-REG-OK
+           END-IF
+      *    Verify cross-restart velocity total persists ($24K + $2K)
+           MOVE 2 TO WS-SEQ
+           PERFORM 8000-BUILD-CLEAN-FRAME
+           MOVE 2000.00 TO WF-DEBIT-AMT WF-CREDIT-AMT
+           PERFORM 8100-SIGN-WIRE-FRAME
+           MOVE "POST" TO WS-CMD
+           CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                     AEGIS-WIRE-FRAME
+                                     AEGIS-RECEIPT-FRAME
+                                     WS-STATS-BLK
+           IF RC-REASON-CODE NOT = "E_VELOC "
+               MOVE 0 TO WS-REG-OK
+           END-IF
+      *    Verify tampered checkpoint header is rejected
+           MOVE WS-CK-HDR TO AEGIS-WIRE-FRAME
+           MOVE "9" TO AEGIS-WIRE-FRAME(14:1)
+           MOVE "LOAD" TO WS-CMD
+           CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                     AEGIS-WIRE-FRAME
+                                     AEGIS-RECEIPT-FRAME
+                                     WS-STATS-BLK
+           IF RC-STATUS NOT = "REJECTED"
+               OR RC-REASON-CODE NOT = "E_CKPT  "
+               MOVE 0 TO WS-REG-OK
+           END-IF
+           IF WS-REG-OK = 1
+               ADD 1 TO WS-PASS-CNT
+               DISPLAY " [PASS] R09 Signed Checkpoint Reload & Tamper"
+           ELSE
+               ADD 1 TO WS-FAIL-CNT
+               DISPLAY " [FAIL] R09 Checkpoint reload/tamper failed"
+           END-IF
+
+      *    R10 (S2-05): Case-alias velocity/self-acct/nonce & Gate 2
+           MOVE 1 TO WS-REG-OK
+           MOVE "INIT" TO WS-CMD
+           CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                     AEGIS-WIRE-FRAME
+                                     AEGIS-RECEIPT-FRAME
+                                     WS-STATS-BLK
+           MOVE 1 TO WS-SEQ
+           PERFORM 8000-BUILD-CLEAN-FRAME
+           MOVE "GL8888000001" TO WF-DEBIT-ACCT
+           MOVE 24000.00 TO WF-DEBIT-AMT WF-CREDIT-AMT
+           PERFORM 8100-SIGN-WIRE-FRAME
+           MOVE "POST" TO WS-CMD
+           CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                     AEGIS-WIRE-FRAME
+                                     AEGIS-RECEIPT-FRAME
+                                     WS-STATS-BLK
+           IF RC-STATUS NOT = "POSTED  " MOVE 0 TO WS-REG-OK END-IF
+      *    Lowercase debit account alias must hit $25K velocity cap!
+           MOVE 2 TO WS-SEQ
+           PERFORM 8000-BUILD-CLEAN-FRAME
+           MOVE "gl8888000001" TO WF-DEBIT-ACCT
+           MOVE 2000.00 TO WF-DEBIT-AMT WF-CREDIT-AMT
+           PERFORM 8100-SIGN-WIRE-FRAME
+           MOVE "POST" TO WS-CMD
+           CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                     AEGIS-WIRE-FRAME
+                                     AEGIS-RECEIPT-FRAME
+                                     WS-STATS-BLK
+           IF RC-REASON-CODE NOT = "E_VELOC " MOVE 0 TO WS-REG-OK END-IF
+      *    Lowercase self-account debit==credit must hit E_BALANC!
+           MOVE 2 TO WS-SEQ
+           PERFORM 8000-BUILD-CLEAN-FRAME
+           MOVE "GL1001000000" TO WF-DEBIT-ACCT
+           MOVE "gl1001000000" TO WF-CREDIT-ACCT
+           PERFORM 8100-SIGN-WIRE-FRAME
+           MOVE "POST" TO WS-CMD
+           CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                     AEGIS-WIRE-FRAME
+                                     AEGIS-RECEIPT-FRAME
+                                     WS-STATS-BLK
+           IF RC-REASON-CODE NOT = "E_BALANC" MOVE 0 TO WS-REG-OK END-IF
+      *    Lowercase nonce replay alias must hit E_REPLAY!
+           MOVE 2 TO WS-SEQ
+           PERFORM 8000-BUILD-CLEAN-FRAME
+           MOVE "nonce-00000001  " TO WF-NONCE
+           PERFORM 8100-SIGN-WIRE-FRAME
+           MOVE "POST" TO WS-CMD
+           CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                     AEGIS-WIRE-FRAME
+                                     AEGIS-RECEIPT-FRAME
+                                     WS-STATS-BLK
+           IF RC-REASON-CODE NOT = "E_REPLAY" MOVE 0 TO WS-REG-OK END-IF
+      *    Invalid calendar post_date (month 13) must hit E_MAGIC!
+           MOVE 2 TO WS-SEQ
+           PERFORM 8000-BUILD-CLEAN-FRAME
+           MOVE 20261301 TO WF-POST-DATE
+           PERFORM 8100-SIGN-WIRE-FRAME
+           MOVE "POST" TO WS-CMD
+           CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                     AEGIS-WIRE-FRAME
+                                     AEGIS-RECEIPT-FRAME
+                                     WS-STATS-BLK
+           IF RC-REASON-CODE NOT = "E_MAGIC " MOVE 0 TO WS-REG-OK END-IF
+      *    Blank SAP doc type must hit E_MAGIC!
+           MOVE 2 TO WS-SEQ
+           PERFORM 8000-BUILD-CLEAN-FRAME
+           MOVE SPACES TO WF-SAP-DOC-TYPE
+           PERFORM 8100-SIGN-WIRE-FRAME
+           MOVE "POST" TO WS-CMD
+           CALL "AEGIS-LEDGER" USING WS-CMD WS-KEYS-BLK
+                                     AEGIS-WIRE-FRAME
+                                     AEGIS-RECEIPT-FRAME
+                                     WS-STATS-BLK
+           IF RC-REASON-CODE NOT = "E_MAGIC " MOVE 0 TO WS-REG-OK END-IF
+           IF WS-REG-OK = 1
+               ADD 1 TO WS-PASS-CNT
+               DISPLAY " [PASS] R10 Case-Alias Velocity/Nonce & Gate 2"
+           ELSE
+               ADD 1 TO WS-FAIL-CNT
+               DISPLAY " [FAIL] R10 Case-alias/Gate 2 guard failed"
+           END-IF
+
+      *    R11 (S2-01): Zero-GMP CEQ anti-cancellation & edge bytes
+           MOVE 1 TO WS-REG-OK
+           MOVE "CEQ " TO AC-MODE
+           MOVE ALL "A" TO AC-DIGEST-HEX
+           MOVE ALL "A" TO AC-CMP-HEX
+           CALL "AEGIS-SHA256" USING AEGIS-CRYPTO-BLK
+           IF AC-CMP-EQUAL NOT = 1 MOVE 0 TO WS-REG-OK END-IF
+      *    Cancellation trap: pos 1 is +1 ('B'), pos 2 is -1 ('@')
+           MOVE "B" TO AC-CMP-HEX(1:1)
+           MOVE "@" TO AC-CMP-HEX(2:1)
+           CALL "AEGIS-SHA256" USING AEGIS-CRYPTO-BLK
+           IF AC-CMP-EQUAL NOT = 0 MOVE 0 TO WS-REG-OK END-IF
+      *    Last byte smaller ('0' < 'A')
+           MOVE ALL "A" TO AC-CMP-HEX
+           MOVE "0" TO AC-CMP-HEX(64:1)
+           CALL "AEGIS-SHA256" USING AEGIS-CRYPTO-BLK
+           IF AC-CMP-EQUAL NOT = 0 MOVE 0 TO WS-REG-OK END-IF
+           IF WS-REG-OK = 1
+               ADD 1 TO WS-PASS-CNT
+               DISPLAY " [PASS] R11 Zero-GMP Dual-Sign CEQ Invariants"
+           ELSE
+               ADD 1 TO WS-FAIL-CNT
+               DISPLAY " [FAIL] R11 Dual-sign CEQ failed"
+           END-IF.
+
+      *----------------------------------------------------------------*
       * 6000: Native GnuCOBOL 1,000-Frame Crypto+Ledger Benchmark      *
       *----------------------------------------------------------------*
        6000-RUN-BENCHMARK.
@@ -500,7 +1032,8 @@
            IF WS-END-CS >= WS-START-CS
                COMPUTE WS-ELAPSED-CS = WS-END-CS - WS-START-CS
            ELSE
-               MOVE 1 TO WS-ELAPSED-CS
+               COMPUTE WS-ELAPSED-CS =
+                   (WS-END-CS + 8640000) - WS-START-CS
            END-IF
            IF WS-ELAPSED-CS = 0
                MOVE 1 TO WS-ELAPSED-CS

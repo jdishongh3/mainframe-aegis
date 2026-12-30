@@ -68,6 +68,18 @@ INTERFACE zif_aegis_types PUBLIC.
       balanced      TYPE abap_bool,
       chain_head    TYPE string,
       detail        TYPE string,
-    END OF ty_receipt_verdict.
+    END OF ty_receipt_verdict,
+
+    BEGIN OF ty_batch_verdict,
+      valid        TYPE abap_bool,
+      total_count  TYPE i,
+      posted_count TYPE i,
+      reject_count TYPE i,
+      final_dr     TYPE int8,
+      final_cr     TYPE int8,
+      final_chain  TYPE string,
+      reason_code  TYPE string,
+      detail       TYPE string,
+    END OF ty_batch_verdict.
 
 ENDINTERFACE.

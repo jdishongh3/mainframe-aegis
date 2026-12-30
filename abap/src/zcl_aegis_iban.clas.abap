@@ -60,6 +60,12 @@ CLASS zcl_aegis_iban IMPLEMENTATION.
       lv_i = lv_i + 1.
     ENDWHILE.
 
+    " ISO 13616 valid check-digit range is 02..98 (reject 00, 01, 99)
+    DATA(lv_cd) = CONV i( lv_clean+2(2) ).
+    IF lv_cd < 2 OR lv_cd > 98.
+      RETURN.
+    ENDIF.
+
     lv_rearr = lv_clean+4 && lv_clean(4).
     lv_raw = zcl_aegis_crypto=>ascii_to_xstring( lv_rearr ).
 

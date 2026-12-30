@@ -25,6 +25,13 @@ CLASS zcl_aegis_airlock IMPLEMENTATION.
     rs_result-passed = abap_false.
     CLEAR rs_result-sanitized.
 
+    " 0. Hard raw-input DoS cap before byte/regex scanning
+    IF strlen( iv_raw ) > 256.
+      rs_result-reason_code = 'AIRLOCK_OVERFLOW'.
+      rs_result-detail = 'Raw invoice memo exceeded 256-byte ingress cap'.
+      RETURN.
+    ENDIF.
+
     " 1. Byte-level covert Unicode / BiDi / control-byte / EBCDIC NEL rejection
     lv_raw_bytes = zcl_aegis_crypto=>ascii_to_xstring( iv_raw ).
     lv_blen = xstrlen( lv_raw_bytes ).
@@ -40,8 +47,13 @@ CLASS zcl_aegis_airlock IMPLEMENTATION.
       lv_i = lv_i + 1.
     ENDWHILE.
 
-    " 2. Indirect Prompt Injection & SAP Dynamic ABAP / SQL Injection Filter
+    " 2. Canonicalize whitespace BEFORE injection filter (blocks multi-space/hyphen smuggling)
     lv_upper = to_upper( iv_raw ).
+    CONDENSE lv_upper.
+    DATA(lv_norm_sep) = lv_upper.
+    REPLACE ALL OCCURRENCES OF `-` IN lv_norm_sep WITH ` `.
+    CONDENSE lv_norm_sep.
+
     lt_patterns = VALUE #(
       ( `IGNORE PREVIOUS` )
       ( `IGNORE ALL` )
@@ -52,7 +64,7 @@ CLASS zcl_aegis_airlock IMPLEMENTATION.
       ( `CALL TOOL` )
       ( `CALL TRANSACTION` )
       ( `EXEC SQL` )
-      ( `SUBMIT ` )
+      ( `SUBMIT` )
       ( `BAPI_USER` )
       ( `OPEN DATASET` )
       ( `HTTP://` )
@@ -60,7 +72,7 @@ CLASS zcl_aegis_airlock IMPLEMENTATION.
     ).
 
     LOOP AT lt_patterns INTO lv_pat.
-      IF lv_upper CS lv_pat.
+      IF lv_upper CS lv_pat OR lv_norm_sep CS lv_pat.
         rs_result-reason_code = 'AIRLOCK_INJECTION'.
         rs_result-detail = |Blocked hostile directive token: { lv_pat }|.
         RETURN.
@@ -68,7 +80,6 @@ CLASS zcl_aegis_airlock IMPLEMENTATION.
     ENDLOOP.
 
     " 3. Semantic Bandwidth Starvation (strict 17-char [A-Z0-9 -] wire channel)
-    CONDENSE lv_upper.
     IF strlen( lv_upper ) > 17.
       rs_result-reason_code = 'AIRLOCK_OVERFLOW'.
       rs_result-detail = 'Semantic bandwidth cap exceeded (>17 chars for mainframe memo)'.

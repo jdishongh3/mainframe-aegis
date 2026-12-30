@@ -54,6 +54,21 @@ CLASS zcl_aegis_crypto DEFINITION
                 iv_b          TYPE ty_x4
       RETURNING VALUE(rv_res) TYPE ty_x4.
 
+    CLASS-METHODS add32_4
+      IMPORTING iv_a          TYPE ty_x4
+                iv_b          TYPE ty_x4
+                iv_c          TYPE ty_x4
+                iv_d          TYPE ty_x4
+      RETURNING VALUE(rv_res) TYPE ty_x4.
+
+    CLASS-METHODS add32_5
+      IMPORTING iv_a          TYPE ty_x4
+                iv_b          TYPE ty_x4
+                iv_c          TYPE ty_x4
+                iv_d          TYPE ty_x4
+                iv_e          TYPE ty_x4
+      RETURNING VALUE(rv_res) TYPE ty_x4.
+
     CLASS-METHODS rotr32
       IMPORTING iv_word       TYPE ty_x4
                 iv_bits       TYPE i
@@ -63,11 +78,6 @@ CLASS zcl_aegis_crypto DEFINITION
       IMPORTING iv_word       TYPE ty_x4
                 iv_bits       TYPE i
       RETURNING VALUE(rv_res) TYPE ty_x4.
-
-    CLASS-METHODS xor_byte
-      IMPORTING iv_a          TYPE xstring
-                iv_mask       TYPE xstring
-      RETURNING VALUE(rv_res) TYPE xstring.
 
 ENDCLASS.
 
@@ -150,6 +160,19 @@ CLASS zcl_aegis_crypto IMPLEMENTATION.
     rv_res = u32_to_x4( lv_sum ).
   ENDMETHOD.
 
+  METHOD add32_4.
+    DATA(lv_sum) = x4_to_u32( iv_a ) + x4_to_u32( iv_b )
+                 + x4_to_u32( iv_c ) + x4_to_u32( iv_d ).
+    rv_res = u32_to_x4( lv_sum ).
+  ENDMETHOD.
+
+  METHOD add32_5.
+    DATA(lv_sum) = x4_to_u32( iv_a ) + x4_to_u32( iv_b )
+                 + x4_to_u32( iv_c ) + x4_to_u32( iv_d )
+                 + x4_to_u32( iv_e ).
+    rv_res = u32_to_x4( lv_sum ).
+  ENDMETHOD.
+
   METHOD rotr32.
     DATA: lv_v   TYPE int8,
           lv_div TYPE int8,
@@ -204,7 +227,7 @@ CLASS zcl_aegis_crypto IMPLEMENTATION.
           lv_len_hi   TYPE ty_x4,
           lv_len_lo   TYPE ty_x4,
           lv_x80      TYPE x LENGTH 1 VALUE '80',
-          lv_x00      TYPE x LENGTH 1 VALUE '00',
+          lv_zeros64  TYPE x LENGTH 64 VALUE '00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000',
           lv_blocks   TYPE i,
           lv_blk      TYPE i,
           lv_off      TYPE i,
@@ -232,7 +255,6 @@ CLASS zcl_aegis_crypto IMPLEMENTATION.
           lv_maj      TYPE ty_x4,
           lv_t1       TYPE ty_x4,
           lv_t2       TYPE ty_x4,
-          lv_not_e    TYPE ty_x4,
           lv_w1       TYPE ty_x4,
           lv_w2       TYPE ty_x4,
           lv_w3       TYPE ty_x4,
@@ -251,9 +273,9 @@ CLASS zcl_aegis_crypto IMPLEMENTATION.
       lv_zero_cnt = 120 - lv_pad_rem.
     ENDIF.
 
-    DO lv_zero_cnt TIMES.
-      lv_msg = lv_msg && lv_x00.
-    ENDDO.
+    IF lv_zero_cnt > 0.
+      lv_msg = lv_msg && lv_zeros64(lv_zero_cnt).
+    ENDIF.
 
     lv_len_hi = u32_to_x4( lv_bit_len DIV 4294967296 ).
     lv_len_lo = u32_to_x4( lv_bit_len MOD 4294967296 ).
@@ -285,8 +307,7 @@ CLASS zcl_aegis_crypto IMPLEMENTATION.
 
         READ TABLE lt_w INDEX ( lv_t - 16 ) INTO lv_w3.
         READ TABLE lt_w INDEX ( lv_t - 7 ) INTO lv_w4.
-        lv_wt = add32( iv_a = add32( iv_a = lv_w3 iv_b = lv_s0 )
-                       iv_b = add32( iv_a = lv_w4 iv_b = lv_s1 ) ).
+        lv_wt = add32_4( iv_a = lv_w3 iv_b = lv_s0 iv_c = lv_w4 iv_d = lv_s1 ).
         APPEND lv_wt TO lt_w.
         lv_t = lv_t + 1.
       ENDWHILE.
@@ -306,21 +327,17 @@ CLASS zcl_aegis_crypto IMPLEMENTATION.
                 BIT-XOR rotr32( iv_word = lv_e iv_bits = 11 )
                 BIT-XOR rotr32( iv_word = lv_e iv_bits = 25 ).
 
-        lv_not_e = BIT-NOT lv_e.
-        lv_ch = ( lv_e BIT-AND lv_f ) BIT-XOR ( lv_not_e BIT-AND lv_g ).
+        lv_ch = lv_g BIT-XOR ( lv_e BIT-AND ( lv_f BIT-XOR lv_g ) ).
 
         READ TABLE gt_k INDEX lv_t INTO lv_kt.
         READ TABLE lt_w INDEX lv_t INTO lv_wt.
-        lv_t1 = add32( iv_a = add32( iv_a = lv_hv iv_b = lv_s1 )
-                       iv_b = add32( iv_a = lv_ch
-                                     iv_b = add32( iv_a = lv_kt iv_b = lv_wt ) ) ).
+        lv_t1 = add32_5( iv_a = lv_hv iv_b = lv_s1 iv_c = lv_ch iv_d = lv_kt iv_e = lv_wt ).
 
         lv_s0 = rotr32( iv_word = lv_a iv_bits = 2 )
                 BIT-XOR rotr32( iv_word = lv_a iv_bits = 13 )
                 BIT-XOR rotr32( iv_word = lv_a iv_bits = 22 ).
 
-        lv_maj = ( lv_a BIT-AND lv_b )
-                 BIT-XOR ( lv_a BIT-AND lv_c )
+        lv_maj = ( lv_a BIT-AND ( lv_b BIT-XOR lv_c ) )
                  BIT-XOR ( lv_b BIT-AND lv_c ).
 
         lv_t2 = add32( iv_a = lv_s0 iv_b = lv_maj ).
@@ -358,34 +375,15 @@ CLASS zcl_aegis_crypto IMPLEMENTATION.
     rv_hex = xstring_to_upper_hex( lv_dig ).
   ENDMETHOD.
 
-  METHOD xor_byte.
-    DATA: lv_len  TYPE i,
-          lv_i    TYPE i,
-          lv_b1   TYPE x LENGTH 1,
-          lv_b2   TYPE x LENGTH 1,
-          lv_x    TYPE x LENGTH 1.
-    lv_len = xstrlen( iv_a ).
-    lv_b2 = iv_mask.
-    CLEAR rv_res.
-    lv_i = 0.
-    WHILE lv_i < lv_len.
-      lv_b1 = iv_a+lv_i(1).
-      lv_x = lv_b1 BIT-XOR lv_b2.
-      rv_res = rv_res && lv_x.
-      lv_i = lv_i + 1.
-    ENDWHILE.
-  ENDMETHOD.
-
   METHOD hmac_sha256_hex.
     DATA: lv_key_raw TYPE xstring,
           lv_msg_raw TYPE xstring,
           lv_k0      TYPE xstring,
-          lv_pad_len TYPE i,
-          lv_x00     TYPE x LENGTH 1 VALUE '00',
-          lv_ipad_x  TYPE xstring VALUE '36',
-          lv_opad_x  TYPE xstring VALUE '5C',
-          lv_ipad    TYPE xstring,
-          lv_opad    TYPE xstring,
+          lv_k0_64   TYPE x LENGTH 64,
+          lv_ip_64   TYPE x LENGTH 64 VALUE '36363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636363636',
+          lv_op_64   TYPE x LENGTH 64 VALUE '5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C5C',
+          lv_ipad    TYPE x LENGTH 64,
+          lv_opad    TYPE x LENGTH 64,
           lv_inner   TYPE xstring,
           lv_outer   TYPE xstring.
 
@@ -398,13 +396,10 @@ CLASS zcl_aegis_crypto IMPLEMENTATION.
       lv_k0 = lv_key_raw.
     ENDIF.
 
-    lv_pad_len = 64 - xstrlen( lv_k0 ).
-    DO lv_pad_len TIMES.
-      lv_k0 = lv_k0 && lv_x00.
-    ENDDO.
-
-    lv_ipad = xor_byte( iv_a = lv_k0 iv_mask = lv_ipad_x ).
-    lv_opad = xor_byte( iv_a = lv_k0 iv_mask = lv_opad_x ).
+    CLEAR lv_k0_64.
+    lv_k0_64 = lv_k0.
+    lv_ipad = lv_k0_64 BIT-XOR lv_ip_64.
+    lv_opad = lv_k0_64 BIT-XOR lv_op_64.
 
     DATA(lv_inner_in) = CONV xstring( lv_ipad && lv_msg_raw ).
     lv_inner = sha256_raw( lv_inner_in ).

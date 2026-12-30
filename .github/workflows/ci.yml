@@ -27,7 +27,7 @@ jobs:
           node-version: "22"
 
       - name: Install abaplint & open-abap transpiler/runtime
-        run: npm install --no-save @abaplint/cli @abaplint/transpiler-cli @abaplint/runtime
+        run: npm install --no-save @abaplint/cli@2.120.156 @abaplint/transpiler-cli@2.15.7 @abaplint/runtime@2.15.7
 
       - name: Verify IBM Fixed-Format Column-72 Purity & Compile COBOL (-O3 -Wall)
         run: make cobol-build

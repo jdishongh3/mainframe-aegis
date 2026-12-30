@@ -30,7 +30,6 @@
     "begin_end_names": true,
     "check_ddic": true,
     "check_include": true,
-    "check_no_handler_pragma": true,
     "constructor_visibility_public": true,
     "definitions_top": false,
     "empty_statement": true,

@@ -140,8 +140,11 @@
       <tbody>
         <tr><td><code>001–006</code></td><td>6</td><td><code>WF-MAGIC PIC X(06)</code></td><td><code>magic</code></td><td>Constant <code>AEGIS1</code> protocol magic</td></tr>
         <tr><td><code>007–030</code></td><td>24</td><td><code>WF-SEQ-NO / WF-NONCE</code></td><td><code>seq_no / nonce</code></td><td>Monotonic sequence &amp; single-use replay nonce</td></tr>
+        <tr><td><code>031–038</code></td><td>8</td><td><code>WF-POST-DATE PIC 9(08)</code></td><td><code>post_date</code></td><td>Canonical SAP posting date (<code>YYYYMMDD</code>)</td></tr>
         <tr><td><code>039–060</code></td><td>22</td><td><code>WF-SAP-DOC-TYPE / PLANE / TIER / ACTOR</code></td><td><code>sap_doc_type / plane / tier / actor_id</code></td><td>Four-Plane taint tag, Commit Tier (0–3) &amp; SoD actor</td></tr>
+        <tr><td><code>061–084</code></td><td>24</td><td><code>WF-DEBIT-ACCT / WF-CREDIT-ACCT PIC X(12)</code></td><td><code>debit_acct / credit_acct</code></td><td>Distinct double-entry General Ledger account IDs</td></tr>
         <tr><td><code>085–118</code></td><td>34</td><td><code>WF-BENEF-IBAN PIC X(34)</code></td><td><code>benef_iban</code></td><td>ISO 7064 Mod-97-10 verified in both ABAP &amp; COBOL</td></tr>
+        <tr><td><code>119–121</code></td><td>3</td><td><code>WF-CURRENCY PIC X(03)</code></td><td><code>currency</code></td><td>ISO 4217 uppercase 3-letter settlement currency</td></tr>
         <tr><td><code>122–151</code></td><td>30</td><td><code>WF-DEBIT-AMT / WF-CREDIT-AMT PIC 9(13)V99</code></td><td><code>debit_cents / credit_cents</code></td><td>Penny-exact <code>COMP-3</code> double-entry amounts (DR == CR)</td></tr>
         <tr><td><code>152–176</code></td><td>25</td><td><code>WF-APPROVER / WF-MEMO-SAFE</code></td><td><code>approver / memo_safe</code></td><td>Out-of-band human approver &amp; 17B airlocked memo</td></tr>
         <tr><td><code>177–192</code></td><td>16</td><td><code>WF-PREV-CHAIN PIC X(16)</code></td><td><code>prev_chain</code></td><td>Running SHA-256 chain head (catches dropped batch frames)</td></tr>

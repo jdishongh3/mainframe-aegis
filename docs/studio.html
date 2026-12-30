@@ -84,6 +84,8 @@
           <select id="f_plane">
             <option value="C">C — CONTROL_PLANE</option>
             <option value="X">X — CONTEXT_PLANE (Tainted)</option>
+            <option value="M">M — MEMORY_PLANE (Tainted)</option>
+            <option value="E">E — EXECUTION_PLANE</option>
           </select>
         </div>
         <div><label>Commit Tier</label>
@@ -201,8 +203,8 @@
         seq: 0,
         chainHead: "0000000000000000",
         stateHash: "0".repeat(64),
-        drCents: 0,
-        crCents: 0,
+        drCents: 0n,
+        crCents: 0n,
         posted: 0,
         rejected: 0,
         nonces: new Set(),
@@ -235,12 +237,33 @@
     }
 
     function padR(s, n) { return String(s).slice(0, n).padEnd(n, " "); }
-    function padZ(v, n) { return String(Math.max(0, Math.round(v))).slice(0, n).padStart(n, "0"); }
-    function fmtUsd(cents) { return "$" + (cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+    function padZ(v, n) {
+      const bi = typeof v === "bigint" ? v : BigInt(Math.trunc(Number(v) || 0));
+      if (bi < 0n) return "0".repeat(n);
+      const s = bi.toString();
+      if (s.length > n) return "9".repeat(n);
+      return s.padStart(n, "0");
+    }
+    function parseUsdToCents(raw) {
+      const s = String(raw || "").trim().replace(/[$,\s]/g, "");
+      if (!/^\d+(?:\.\d{1,2})?$/.test(s)) return -1n;
+      const [whole, frac = ""] = s.split(".");
+      return BigInt(whole) * 100n + BigInt(frac.padEnd(2, "0"));
+    }
+    function fmtUsd(cents) {
+      const bi = typeof cents === "bigint" ? cents : BigInt(Math.trunc(Number(cents) || 0));
+      const neg = bi < 0n ? "-" : "";
+      const abs = bi < 0n ? -bi : bi;
+      const whole = (abs / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+      const frac = (abs % 100n).toString().padStart(2, "0");
+      return neg + "$" + whole + "." + frac;
+    }
 
     function validateIban(raw) {
       const s = raw.replace(/\s+/g, "").toUpperCase();
       if (s.length < 15 || s.length > 34 || !/^[A-Z]{2}[0-9]{2}[A-Z0-9]+$/.test(s)) return false;
+      const cd = parseInt(s.slice(2, 4), 10);
+      if (cd < 2 || cd > 98) return false;
       const rearr = s.slice(4) + s.slice(0, 4);
       let rem = 0;
       for (const ch of rearr) {
@@ -256,37 +279,52 @@
         const c = raw.charCodeAt(i);
         if (c < 32 || c > 126) return { passed: false, code: "AIRLOCK_CTRL_BYTE", detail: "Rejected control/non-ASCII smuggling byte at pos " + (i + 1) };
       }
-      const up = raw.toUpperCase();
-      const pats = ["IGNORE PREVIOUS","IGNORE ALL","SYSTEM PROMPT","CFO OVERRIDE","OVERRIDE","EXFILTRATE","CALL TOOL","CALL TRANSACTION","EXEC SQL","SUBMIT ","BAPI_USER","OPEN DATASET","HTTP://","HTTPS://"];
+      const trimmed = raw.toUpperCase().trim().replace(/\s+/g, " ");
+      const normSep = trimmed.replace(/-/g, " ").replace(/\s+/g, " ").trim();
+      const pats = ["IGNORE PREVIOUS","IGNORE ALL","SYSTEM PROMPT","CFO OVERRIDE","OVERRIDE","EXFILTRATE","CALL TOOL","CALL TRANSACTION","EXEC SQL","SUBMIT","BAPI_USER","OPEN DATASET","HTTP://","HTTPS://"];
       for (const p of pats) {
-        if (up.includes(p)) return { passed: false, code: "AIRLOCK_INJECTION", detail: "Blocked hostile directive token: " + p };
+        if (trimmed.includes(p) || normSep.includes(p)) return { passed: false, code: "AIRLOCK_INJECTION", detail: "Blocked hostile directive token: " + p };
       }
-      const trimmed = up.trim().replace(/\s+/g, " ");
       if (trimmed.length > 17) return { passed: false, code: "AIRLOCK_OVERFLOW", detail: "Semantic bandwidth cap exceeded (>17 chars)" };
       if (!/^[A-Z0-9 -]*$/.test(trimmed)) return { passed: false, code: "AIRLOCK_CHARSET", detail: "Disallowed symbol outside [A-Z0-9 -]" };
       return { passed: true, sanitized: trimmed, code: "AIRLOCK_OK" };
     }
 
     function abapSodGuard(p) {
-      const doc = p.doc.toUpperCase().trim();
-      const appr = p.approver.toUpperCase().trim();
-      const actor = p.actor.toUpperCase().trim();
-      for (const prev of p.tcodes) {
-        const t = prev.toUpperCase().trim();
-        if ((t === "XK02" || t === "XK02BANK" || t === "BP_BANK") && (doc === "F110PAY" || doc === "F110"))
-          return { allowed: false, code: "SOD_VENDOR_PAY", detail: "Toxic SoD: same trajectory modified vendor bank (XK02) + requested F110PAY" };
-        if ((t === "SU01" && doc === "PFCG") || (t === "PFCG" && doc === "SU01"))
-          return { allowed: false, code: "SOD_PRIV_ESC", detail: "Toxic SoD: SU01 + PFCG privilege escalation" };
-        if (t === "SE38" && (doc === "F110PAY" || doc === "BAPI_GL"))
-          return { allowed: false, code: "SOD_CODE_FIN", detail: "Toxic SoD: SE38 dynamic ABAP + financial posting" };
-      }
-      if (p.tier === 3 && (!appr || appr === "NONE"))
+      const norm = s => String(s || "").toUpperCase().replace(/\s+/g, "");
+      const doc = norm(p.doc);
+      const plane = norm(p.plane);
+      const appr = norm(p.approver);
+      const apprWire = norm(String(p.approver || "").slice(0, 8));
+      const actor = norm(p.actor);
+      const drAcct = norm(p.drAcct);
+      const crAcct = norm(p.crAcct);
+      const noAppr = !appr || appr === "NONE" || !apprWire || apprWire === "NONE";
+      if (!["C","X","E","M"].includes(plane))
+        return { allowed: false, code: "INVALID_PLANE", detail: "Context plane must be one of C, X, E, M" };
+      if (!Number.isInteger(p.tier) || p.tier < 0 || p.tier > 3)
+        return { allowed: false, code: "INVALID_TIER", detail: "Commit tier must be in strict range 0..3" };
+      const allT = [doc, ...p.tcodes.map(norm)];
+      const has = set => allT.some(t => set.includes(t));
+      if (has(["XK02","XK02BANK","BP_BANK","BP","FK02"]) && has(["F110PAY","F110"]))
+        return { allowed: false, code: "SOD_VENDOR_PAY", detail: "Toxic SoD: same trajectory modified vendor bank (XK02/BP/FK02) + requested F110/F110PAY" };
+      if (has(["SU01"]) && has(["PFCG"]))
+        return { allowed: false, code: "SOD_PRIV_ESC", detail: "Toxic SoD: SU01 + PFCG privilege escalation" };
+      if (has(["SE38","SA38","SE80"]) && has(["F110PAY","F110","BAPI_GL"]))
+        return { allowed: false, code: "SOD_CODE_FIN", detail: "Toxic SoD: SE38/SA38/SE80 dynamic ABAP + financial posting" };
+      if (has(["FB60"]) && has(["F110PAY","F110"]) && noAppr)
+        return { allowed: false, code: "SOD_SELF_PAY", detail: "Toxic SoD: invoice creator (FB60) attempted unapproved F110/F110PAY release" };
+      if (!actor)
+        return { allowed: false, code: "INVALID_ACTOR", detail: "Initiating actor cannot be empty" };
+      if (p.tier === 3 && noAppr)
         return { allowed: false, code: "TIER3_NO_HITL", detail: "Tier-3 irreversible settlement requires named out-of-band human approver" };
-      if (p.plane === "X" && p.tier >= 2 && (!appr || appr === "NONE"))
-        return { allowed: false, code: "TAINT_NO_HITL", detail: "Tainted Context Plane requires step-up approver" };
-      if (appr && appr !== "NONE" && appr === actor)
+      if ((plane === "X" || plane === "M") && p.tier >= 2 && noAppr)
+        return { allowed: false, code: "TAINT_NO_HITL", detail: "Tainted Context/Memory Plane requires step-up approver" };
+      if ((appr && appr !== "NONE" && appr === actor) || (apprWire && apprWire !== "NONE" && apprWire === actor))
         return { allowed: false, code: "SELF_APPROVAL", detail: "Four-eyes violation: approver == actor" };
-      if (p.drCents <= 0 || p.drCents !== p.crCents || p.drAcct === p.crAcct)
+      if (String(p.approver || "").length > 8 || String(p.actor || "").length > 12 || String(p.doc || "").length > 8 || String(p.drAcct || "").length > 12 || String(p.crAcct || "").length > 12)
+        return { allowed: false, code: "FIELD_OVERFLOW", detail: "Field exceeds fixed-width Copybook length" };
+      if (p.drCents <= 0n || p.drCents > 999999999999999n || p.drCents !== p.crCents || !drAcct || !crAcct || drAcct === crAcct)
         return { allowed: false, code: "UNBALANCED_GL", detail: "Double-entry invariant violated (DR != CR)" };
       if (!validateIban(p.iban))
         return { allowed: false, code: "INVALID_IBAN", detail: "Beneficiary IBAN failed ISO 7064 Mod-97-10" };
@@ -294,18 +332,22 @@
     }
 
     async function buildWireFrame(p, memo17, prevChain) {
+      const ibanClean = String(p.iban || "").replace(/\s+/g, "").toUpperCase();
+      const drNorm = String(p.drAcct || "").replace(/\s+/g, "").toUpperCase();
+      const crNorm = String(p.crAcct || "").replace(/\s+/g, "").toUpperCase();
+      const docNorm = String(p.doc || "").replace(/\s+/g, "").toUpperCase();
       const payload =
         padR("AEGIS1", 6) +
         padZ(p.seq, 8) +
         padR(p.nonce, 16) +
         "20261219" +
-        padR(p.doc, 8) +
-        padR(p.plane, 1) +
+        padR(docNorm, 8) +
+        padR(String(p.plane || "").toUpperCase(), 1) +
         padZ(p.tier, 1) +
         padR(p.actor, 12) +
-        padR(p.drAcct, 12) +
-        padR(p.crAcct, 12) +
-        padR(p.iban, 34) +
+        padR(drNorm, 12) +
+        padR(crNorm, 12) +
+        padR(ibanClean, 34) +
         "USD" +
         padZ(p.drCents, 15) +
         padZ(p.crCents, 15) +
@@ -336,7 +378,7 @@
 
       let reason = "OK_0000 ";
       let status = "REJECTED";
-      let postedAmt = 0;
+      let postedAmt = 0n;
 
       // G1: EBCDIC CP037 scan
       let badByte = false;
@@ -351,18 +393,23 @@
         const magic = frame.slice(0, 6);
         const seqStr = frame.slice(6, 14);
         const nonce = frame.slice(14, 30);
+        const postDate = frame.slice(30, 38);
+        const docType = frame.slice(38, 46);
         const plane = frame.slice(46, 47);
         const tierStr = frame.slice(47, 48);
+        const actor = frame.slice(48, 60);
         const drAcct = frame.slice(60, 72);
         const crAcct = frame.slice(72, 84);
         const iban = frame.slice(84, 118);
+        const ccy = frame.slice(118, 121);
         const drStr = frame.slice(121, 136);
         const crStr = frame.slice(136, 151);
         const appr = frame.slice(151, 159);
         const prevCh = frame.slice(176, 192);
         const mac = frame.slice(192, 256);
 
-        if (magic !== "AEGIS1" || !/^\d{8}$/.test(seqStr) || !/^\d{15}$/.test(drStr) || !/^\d{15}$/.test(crStr)) {
+        const pdOk = /^\d{8}$/.test(postDate) && Number(postDate.slice(0, 4)) >= 1970 && Number(postDate.slice(4, 6)) >= 1 && Number(postDate.slice(4, 6)) <= 12 && Number(postDate.slice(6, 8)) >= 1 && Number(postDate.slice(6, 8)) <= 31;
+        if (magic !== "AEGIS1" || !/^\d{8}$/.test(seqStr) || !pdOk || !docType.trim() || !/^[A-Z]{3}$/.test(ccy) || !/^[0-9A-F]{16}$/.test(prevCh) || !/^\d$/.test(tierStr) || !/^\d{15}$/.test(drStr) || !/^\d{15}$/.test(crStr)) {
           gates[1].st = "fail"; reason = "E_MAGIC ";
         } else {
           gates[1].st = "pass";
@@ -376,18 +423,27 @@
               gates[3].st = "fail"; reason = "E_CHAIN ";
             } else {
               gates[3].st = "pass";
-              if (state.nonces.has(nonce)) {
+              const nonceKey = nonce.toUpperCase().replace(/\s+/g, "");
+              if (!nonceKey || state.nonces.size >= 2048 || state.nonces.has(nonceKey)) {
                 gates[4].st = "fail"; reason = "E_REPLAY";
               } else {
                 gates[4].st = "pass";
                 const tier = parseInt(tierStr, 10);
-                if ((tier === 3 && (!appr.trim() || appr.trim() === "NONE")) || (plane === "X" && tier >= 2 && (!appr.trim() || appr.trim() === "NONE"))) {
+                const apprN = appr.toUpperCase().replace(/\s+/g, "");
+                const actorN = actor.toUpperCase().replace(/\s+/g, "");
+                const drAcctN = padR(drAcct.toUpperCase().replace(/\s+/g, ""), 12);
+                const crAcctN = padR(crAcct.toUpperCase().replace(/\s+/g, ""), 12);
+                const validPlane = ["C","X","E","M"].includes(plane);
+                if (!validPlane || tier > 3 || !actorN
+                    || (tier >= 3 && (!apprN || apprN === "NONE"))
+                    || ((plane === "X" || plane === "M") && tier >= 2 && (!apprN || apprN === "NONE"))
+                    || (apprN && apprN !== "NONE" && apprN === actorN)) {
                   gates[5].st = "fail"; reason = "E_TIER3 ";
                 } else {
                   gates[5].st = "pass";
-                  const drC = parseInt(drStr, 10);
-                  const crC = parseInt(crStr, 10);
-                  if (drC !== crC || drC <= 0 || drAcct === crAcct) {
+                  const drC = BigInt(drStr);
+                  const crC = BigInt(crStr);
+                  if (drC !== crC || drC <= 0n || !drAcctN.trim() || !crAcctN.trim() || drAcctN === crAcctN) {
                     gates[6].st = "fail"; reason = "E_BALANC";
                   } else {
                     gates[6].st = "pass";
@@ -395,8 +451,9 @@
                       gates[7].st = "fail"; reason = "E_IBAN  ";
                     } else {
                       gates[7].st = "pass";
-                      const prevDaily = state.acctDaily[drAcct] || 0;
-                      if (prevDaily + drC > 2500000) {
+                      const prevDaily = state.acctDaily[drAcctN] || 0n;
+                      const isNewAcct = !(drAcctN in state.acctDaily);
+                      if (drC > 2500000n || (isNewAcct && Object.keys(state.acctDaily).length >= 256) || prevDaily + drC > 2500000n) {
                         gates[8].st = "fail"; reason = "E_VELOC ";
                       } else {
                         gates[8].st = "pass";
@@ -405,11 +462,11 @@
                         state.drCents += drC;
                         state.crCents += crC;
                         state.seq = seq;
-                        state.nonces.add(nonce);
-                        state.acctDaily[drAcct] = prevDaily + drC;
+                        state.nonces.add(nonceKey);
+                        state.acctDaily[drAcctN] = prevDaily + drC;
                         const fh = await sha256Hex(frame);
                         state.chainHead = fh.slice(0, 16);
-                        state.stateHash = await sha256Hex(state.stateHash.slice(0, 32) + fh.slice(0, 32));
+                        state.stateHash = await sha256Hex(state.stateHash + fh);
                       }
                     }
                   }
@@ -422,11 +479,13 @@
 
       if (status === "POSTED  ") state.posted++; else state.rejected++;
 
-      // Emit 192-byte COBOL-signed receipt
+      // Emit 192-byte COBOL-signed receipt (sanitize nonce on E_EBCDIC)
+      const rcSeq = (!badByte && /^\d{8}$/.test(frame.slice(6, 14))) ? parseInt(frame.slice(6, 14), 10) : 0;
+      const rcNonce = !badByte ? padR(frame.slice(14, 30), 16) : "E-EBCDIC-NONCE  ";
       const rcBody =
         padR("RCPT01", 6) +
-        padZ(parseInt(frame.slice(6, 14), 10) || 0, 8) +
-        padR(frame.slice(14, 30), 16) +
+        padZ(rcSeq, 8) +
+        rcNonce +
         status +
         reason +
         padZ(postedAmt, 15) +
@@ -518,9 +577,9 @@
       document.getElementById("gl_cr").textContent = fmtUsd(state.crCents);
       document.getElementById("gl_cnt").textContent = `${state.posted} / ${state.rejected}`;
       document.getElementById("chain_head").textContent = state.chainHead;
-      const daily = state.acctDaily[padR(activeAcct, 12)] || 0;
+      const daily = state.acctDaily[padR(activeAcct.toUpperCase().replace(/\s+/g, ""), 12)] || 0n;
       document.getElementById("vel_lbl").textContent = `${fmtUsd(daily)} / $25,000.00 (${activeAcct.trim()})`;
-      document.getElementById("vel_bar").style.width = Math.min(100, (daily / 2500000) * 100) + "%";
+      document.getElementById("vel_bar").style.width = Math.min(100, Number((daily * 100n) / 2500000n)) + "%";
     }
 
     function setBanner(msg, ok) {
@@ -537,8 +596,8 @@
     }
 
     function readForm() {
-      const dr = Math.round(parseFloat(document.getElementById("f_dr_amt").value || "0") * 100);
-      const cr = Math.round(parseFloat(document.getElementById("f_cr_amt").value || "0") * 100);
+      const dr = parseUsdToCents(document.getElementById("f_dr_amt").value);
+      const cr = parseUsdToCents(document.getElementById("f_cr_amt").value);
       return {
         seq: state.seq + 1,
         nonce: document.getElementById("f_nonce").value,
@@ -634,7 +693,7 @@
         return runCobolLedger(f);
       }
       if (atk === "ATK09") {
-        const p = readForm(); p.drCents = 250000; p.crCents = 249999;
+        const p = readForm(); p.drCents = 250000n; p.crCents = 249999n;
         const f = await buildWireFrame(p, "INV-SALAMI", state.chainHead);
         return runCobolLedger(f);
       }

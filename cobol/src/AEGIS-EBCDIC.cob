@@ -140,7 +140,13 @@
            05  LK-EB-MODE              PIC X(04).
            05  LK-EB-LEN               PIC 9(04) COMP-5.
            05  LK-EB-IN                PIC X(256).
+           05  LK-EB-IN-ARR REDEFINES LK-EB-IN.
+               10  LK-EB-IN-B          USAGE BINARY-CHAR UNSIGNED
+                                       OCCURS 256.
            05  LK-EB-OUT               PIC X(256).
+           05  LK-EB-OUT-ARR REDEFINES LK-EB-OUT.
+               10  LK-EB-OUT-B         USAGE BINARY-CHAR UNSIGNED
+                                       OCCURS 256.
            05  LK-EB-CLEAN             PIC 9(01).
            05  LK-EB-BAD-POS           PIC 9(04) COMP-5.
            05  LK-EB-BAD-ORD           PIC 9(04) COMP-5.
@@ -156,6 +162,12 @@
            MOVE 0 TO LK-EB-BAD-POS
            MOVE 0 TO LK-EB-BAD-ORD
            MOVE SPACES TO LK-EB-OUT
+
+           IF LK-EB-LEN > 256
+               MOVE 0 TO LK-EB-CLEAN
+               MOVE 257 TO LK-EB-BAD-POS
+               GOBACK
+           END-IF
 
            EVALUATE LK-EB-MODE
                WHEN "SCAN"
@@ -173,7 +185,7 @@
        1000-SCAN-FRAME.
            PERFORM VARYING WS-I FROM 1 BY 1
                UNTIL WS-I > LK-EB-LEN OR LK-EB-CLEAN = 0
-               COMPUTE WS-ORD = FUNCTION ORD(LK-EB-IN(WS-I:1)) - 1
+               MOVE LK-EB-IN-B(WS-I) TO WS-ORD
                IF WS-ORD < 32 OR WS-ORD > 126
                    MOVE 0 TO LK-EB-CLEAN
                    MOVE WS-I TO LK-EB-BAD-POS
@@ -197,29 +209,29 @@
 
        2000-ASCII-TO-EBCDIC.
            PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > LK-EB-LEN
-               COMPUTE WS-ORD = FUNCTION ORD(LK-EB-IN(WS-I:1)) - 1
+               MOVE LK-EB-IN-B(WS-I) TO WS-ORD
                MOVE WS-A2E(WS-ORD + 1) TO WS-EBC
                IF WS-EBC = 0
                    MOVE 0 TO LK-EB-CLEAN
                    MOVE WS-I TO LK-EB-BAD-POS
                    MOVE WS-ORD TO LK-EB-BAD-ORD
-                   MOVE FUNCTION CHAR(65) TO LK-EB-OUT(WS-I:1)
+                   MOVE 64 TO LK-EB-OUT-B(WS-I)
                ELSE
-                   MOVE FUNCTION CHAR(WS-EBC + 1) TO LK-EB-OUT(WS-I:1)
+                   MOVE WS-EBC TO LK-EB-OUT-B(WS-I)
                END-IF
            END-PERFORM.
 
        3000-EBCDIC-TO-ASCII.
            PERFORM VARYING WS-I FROM 1 BY 1 UNTIL WS-I > LK-EB-LEN
-               COMPUTE WS-EBC = FUNCTION ORD(LK-EB-IN(WS-I:1)) - 1
+               MOVE LK-EB-IN-B(WS-I) TO WS-EBC
                MOVE WS-E2A(WS-EBC + 1) TO WS-ORD
                IF WS-ORD = 0
                    MOVE 0 TO LK-EB-CLEAN
                    MOVE WS-I TO LK-EB-BAD-POS
                    MOVE WS-EBC TO LK-EB-BAD-ORD
-                   MOVE SPACE TO LK-EB-OUT(WS-I:1)
+                   MOVE 32 TO LK-EB-OUT-B(WS-I)
                ELSE
-                   MOVE FUNCTION CHAR(WS-ORD + 1) TO LK-EB-OUT(WS-I:1)
+                   MOVE WS-ORD TO LK-EB-OUT-B(WS-I)
                END-IF
            END-PERFORM.
 
